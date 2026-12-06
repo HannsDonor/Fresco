@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   AlertTriangle,
   Banknote,
@@ -21,6 +21,13 @@ import PaymentsOverview from "@/components/admin/PaymentsOverview";
 
 type StatusFilter = "all" | (typeof PAYMENT_STATUSES)[number];
 type DateFilter = "all" | "today";
+
+const PAYMENT_TABS = [
+  { id: "payments", label: "Payments" },
+  { id: "overview", label: "Payments Overview" },
+] as const;
+
+type PaymentTab = (typeof PAYMENT_TABS)[number]["id"];
 
 const DATE_FILTER_OPTIONS: { value: DateFilter; label: string }[] = [
   { value: "all", label: "All dates" },
@@ -55,6 +62,70 @@ function SummaryCard({
 }
 
 export default function PaymentsManager() {
+  const [activeTab, setActiveTab] = useState<PaymentTab>("payments");
+  const tabButtons = useRef<Record<PaymentTab, HTMLButtonElement | null>>({ payments: null, overview: null });
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    let nextTab: PaymentTab;
+    switch (event.key) {
+      case "Home":
+        nextTab = "payments";
+        break;
+      case "End":
+        nextTab = "overview";
+        break;
+      case "ArrowLeft":
+      case "ArrowRight":
+        nextTab = activeTab === "payments" ? "overview" : "payments";
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setActiveTab(nextTab);
+    tabButtons.current[nextTab]?.focus();
+  }
+
+  return (
+    <div className="admin-portal admin-payments space-y-6">
+      <header className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Payments</h1>
+          <p className="mt-1 text-[15px] text-slate-500">Track and confirm customer payments.</p>
+        </div>
+
+        <div role="tablist" aria-label="Payments" className="ml-auto flex w-fit max-w-full gap-1 rounded-xl border border-slate-200 bg-white p-1">
+          {PAYMENT_TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              id={`payments-tab-${id}`}
+              ref={button => { tabButtons.current[id] = button; }}
+              type="button"
+              role="tab"
+              tabIndex={activeTab === id ? 0 : -1}
+              aria-selected={activeTab === id}
+              aria-controls={`payments-panel-${id}`}
+              onClick={() => setActiveTab(id)}
+              onKeyDown={handleTabKeyDown}
+              className="min-h-11 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 aria-selected:bg-brand-50 aria-selected:text-brand-800 sm:px-4"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div id="payments-panel-payments" role="tabpanel" aria-labelledby="payments-tab-payments" tabIndex={0} hidden={activeTab !== "payments"}>
+        <PaymentRecords active={activeTab === "payments"} />
+      </div>
+      <div id="payments-panel-overview" role="tabpanel" aria-labelledby="payments-tab-overview" tabIndex={0} hidden={activeTab !== "overview"}>
+        <PaymentsOverview active={activeTab === "overview"} />
+      </div>
+    </div>
+  );
+}
+
+function PaymentRecords({ active }: { active: boolean }) {
   const [payments, setPayments] = useState<AdminPaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -89,6 +160,8 @@ export default function PaymentsManager() {
   }, [searchInput, q]);
 
   useEffect(() => {
+    if (!active) return;
+
     let cancelled = false;
 
     async function fetchPayments() {
@@ -122,7 +195,7 @@ export default function PaymentsManager() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [q, status, date, reloadKey]);
+  }, [active, q, status, date, reloadKey]);
 
   useEffect(() => {
     if (!feedback) return;
@@ -170,21 +243,10 @@ export default function PaymentsManager() {
 
   const pagination = usePagination(payments, [q, status, date].join("|"));
 
+  if (!active) return null;
+
   return (
-    <div className="admin-portal admin-payments space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Payments
-          </h1>
-          <p className="mt-1 text-[15px] text-slate-500">
-            Track and confirm customer payments.
-          </p>
-        </div>
-      </div>
-
-      <PaymentsOverview refreshVersion={reloadKey} />
-
+    <div className="space-y-6">
       <h2>Payment Records</h2>
       <div className="grid gap-4 sm:grid-cols-3">
         <SummaryCard

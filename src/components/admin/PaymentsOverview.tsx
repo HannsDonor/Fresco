@@ -6,13 +6,15 @@ import type { DashboardPeriod, PaymentAnalytics } from "@/lib/types";
 import { AdminNotice } from "./AdminUI";
 import { DashboardPeriodSelect, DashboardTrend } from "./DashboardTrend";
 
-export default function PaymentsOverview({ refreshVersion }: { refreshVersion: number }) {
+export default function PaymentsOverview({ active }: { active: boolean }) {
   const [period, setPeriod] = useState<DashboardPeriod>("daily");
   const [analytics, setAnalytics] = useState<PaymentAnalytics | null>(null);
   const [changingPeriod, setChangingPeriod] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (!active) return;
+
     let activeRequest: AbortController | undefined;
 
     async function fetchAnalytics() {
@@ -45,7 +47,9 @@ export default function PaymentsOverview({ refreshVersion }: { refreshVersion: n
       window.clearInterval(interval);
       activeRequest?.abort();
     };
-  }, [period, refreshVersion]);
+  }, [active, period]);
+
+  if (!active) return null;
 
   const confirmedCount = analytics?.methods.reduce((sum, method) => sum + method.count, 0) ?? 0;
 

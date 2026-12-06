@@ -31,7 +31,7 @@ describe("StatusBadge", () => {
 });
 
 describe("PaymentsManager", () => {
-  it("marks a pending payment as paid and displays success feedback", () => {
+  it("opens payments by default and shows updated revenue on the overview tab", () => {
     let isPaid = false;
     cy.intercept({ method: "GET", pathname: "/api/admin/payments" }, (request) => {
       request.reply({
@@ -73,18 +73,47 @@ describe("PaymentsManager", () => {
     cy.mount(<PaymentsManager />);
 
     cy.wait("@payments");
+    cy.get(".admin-payments > header").should($header => {
+      const header = $header[0].getBoundingClientRect();
+      const title = $header.find("h1")[0].getBoundingClientRect();
+      const tabs = $header.find('[role="tablist"]')[0].getBoundingClientRect();
+      expect(tabs.top).to.equal(title.top);
+      expect(tabs.left).to.be.greaterThan(title.right);
+      expect(tabs.right).to.be.closeTo(header.right, 1);
+    });
+    cy.contains('[role="tab"]', /^Payments$/).should("have.attr", "aria-selected", "true");
+    cy.get('[data-cy="payments-search"]').should("be.visible");
+    cy.contains("h2", "Revenue Overview").should("not.exist");
+    cy.get("@paymentAnalytics.all").should("have.length", 0);
+
+    cy.contains('[role="tab"]', /^Payments$/).focus().trigger("keydown", { key: "ArrowRight" });
     cy.wait("@paymentAnalytics").its("request.query.period").should("eq", "daily");
+    cy.focused().should("have.text", "Payments Overview").and("have.attr", "aria-selected", "true");
+    cy.get('[data-cy="payments-search"]').should("not.exist");
     cy.contains("h2", "Revenue Overview").should("be.visible");
     cy.contains("h2", "Payment Method Distribution").should("be.visible");
     cy.get('select[aria-label="Chart time range"]').select("weekly");
     cy.wait("@paymentAnalytics").its("request.query.period").should("eq", "weekly");
+
+    cy.contains('[role="tab"]', /^Payments$/).click();
+    cy.wait("@payments");
     cy.contains("tr", "FRC-0042").contains("button", "Mark Paid").filter(":visible").click();
     cy.get('[role="dialog"]').contains("button", "Confirm payment").click();
     cy.wait("@markPaid");
     cy.contains("Payment marked as Paid.").should("be.visible");
     cy.wait("@payments");
+    cy.contains("tr", "FRC-0042").should("contain.text", "Paid");
+
+    cy.contains('[role="tab"]', /^Payments Overview$/).click();
     cy.wait("@paymentAnalytics").its("request.query.period").should("eq", "weekly");
     cy.get('[data-cy="chart-collected"]').should("contain", "₱120");
-    cy.contains("tr", "FRC-0042").should("contain.text", "Paid");
+
+    cy.viewport(375, 900);
+    cy.get(".admin-payments > header").should($header => {
+      const description = $header.find("p")[0].getBoundingClientRect();
+      const tabs = $header.find('[role="tablist"]')[0].getBoundingClientRect();
+      expect(tabs.top).to.be.greaterThan(description.bottom);
+      expect(tabs.right).to.be.at.most(375);
+    });
   });
 });

@@ -3,22 +3,19 @@ import path from "node:path";
 import { defineConfig } from "cypress";
 import mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2";
+import { mysqlConfig } from "./scripts/mysql-config.mjs";
 
 const localEnvPath = path.resolve(process.cwd(), ".env.local");
 if (fs.existsSync(localEnvPath)) process.loadEnvFile(localEnvPath);
+
+const testDatabase = "fresco_laundry_test";
 
 async function cleanupTestBooking(orderId: number): Promise<null> {
   if (!Number.isInteger(orderId) || orderId <= 0) {
     throw new Error("Refusing cleanup because the order ID is invalid.");
   }
 
-  const connection = await mysql.createConnection({
-    host: process.env.DB_HOST ?? "localhost",
-    port: Number(process.env.DB_PORT ?? 3306),
-    user: process.env.DB_USER ?? "root",
-    password: process.env.DB_PASSWORD ?? "",
-    database: "fresco_laundry_test",
-  });
+  const connection = await mysql.createConnection(mysqlConfig(testDatabase));
   try {
     await connection.beginTransaction();
     const [orders] = await connection.execute<RowDataPacket[]>(
@@ -61,13 +58,7 @@ async function testBookingFulfillment(orderId: number) {
   if (!Number.isInteger(orderId) || orderId <= 0) {
     throw new Error("Invalid test order ID.");
   }
-  const connection = await mysql.createConnection({
-    host: process.env.DB_HOST ?? "localhost",
-    port: Number(process.env.DB_PORT ?? 3306),
-    user: process.env.DB_USER ?? "root",
-    password: process.env.DB_PASSWORD ?? "",
-    database: "fresco_laundry_test",
-  });
+  const connection = await mysql.createConnection(mysqlConfig(testDatabase));
   try {
     const [orders] = await connection.execute<RowDataPacket[]>(
       `SELECT o.fulfillment_method, o.requested_payment_method, o.delivery_address,
@@ -85,11 +76,7 @@ async function testBookingFulfillment(orderId: number) {
 }
 
 async function adminDataSnapshot() {
-  const connection = await mysql.createConnection({
-    host: process.env.DB_HOST ?? "localhost", port: Number(process.env.DB_PORT ?? 3306),
-    user: process.env.DB_USER ?? "root", password: process.env.DB_PASSWORD ?? "",
-    database: "fresco_laundry_test",
-  });
+  const connection = await mysql.createConnection(mysqlConfig(testDatabase));
   try {
     const [orders] = await connection.query("SELECT order_id, service_id, load_type, order_status, DATE_FORMAT(created_at, '%Y-%m-%d') AS created_date, DATE_FORMAT(pickup_date, '%Y-%m-%d') AS pickup_date FROM laundry_orders");
     const [payments] = await connection.query("SELECT payment_id, order_id, amount, payment_status, payment_method, DATE_FORMAT(payment_date, '%Y-%m-%d') AS paid_date FROM payments");

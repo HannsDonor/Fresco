@@ -43,17 +43,22 @@ The app uses `mysql2` with a shared, bounded connection pool and supports local 
 
 Cypress E2E tests run against a separate MySQL database named `fresco_laundry_test`. They never point the app at the normal `DB_DATABASE` (or legacy `DB_NAME`). The setup script reads only the `CREATE TABLE` and `ALTER TABLE` statements from `fresco_laundry.sql`; it does not import the dump's customer, order, admin, or shop records. It creates a synthetic shop, service, and admin for the tests. The Cypress helper removes each synthetic booking after its test.
 
-Ensure the local MySQL server is running and the DB connection values in `.env.local` are valid. The E2E scripts use `DB_HOST`, `DB_PORT`, `DB_USERNAME` (or legacy `DB_USER`), and `DB_PASSWORD` from `.env.local` (the application default port is `3306`). Both database name variables are overridden to `fresco_laundry_test`. The database user needs permission to create `fresco_laundry_test` and its tables.
+Ensure the MySQL server configured in `.env.local` is reachable. The E2E scripts use the configured host, port, credentials, and TLS settings. Both database name variables are overridden to `fresco_laundry_test`. The database user needs permission to create `fresco_laundry_test` and its tables.
 
 The seeded login is test-only (`cypress_admin` / `Cypress_Test_Only_2026!`) and exists only in `fresco_laundry_test`. Do not reuse it outside local tests.
 
 ```powershell
+# Run the booking, fulfillment, and pickup lead-time checks
+npm run test:functional
+
 # Prepare the isolated test database and run the suite headlessly
 npm run test:e2e
 
 # Open Cypress interactively (also prepares the test database and starts Next.js)
 npm run cy:open
 ```
+
+The functional and full E2E commands start their own Next.js server on port 3000. Stop any app already using that port before starting either command.
 
 `npm run cy:run` also prepares the database and starts the test server before running Cypress. Screenshots are captured under `cypress/screenshots` when a test fails.
 

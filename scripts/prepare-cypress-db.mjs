@@ -12,31 +12,56 @@ if (databaseName !== "fresco_laundry_test") {
   );
 }
 
-const connection = await mysql.createConnection(mysqlConfig(undefined, { multipleStatements: false }));
+const connection = await mysql.createConnection(
+  mysqlConfig(undefined, { database: undefined, multipleStatements: false })
+);
 
 try {
   await connection.query(
     "CREATE DATABASE IF NOT EXISTS `fresco_laundry_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"
   );
-  await connection.changeUser({ database: "fresco_laundry_test" });
+  await connection.query("USE `fresco_laundry_test`");
 
   const [tables] = await connection.query("SHOW TABLES");
   if (tables.length === 0) {
     const thisDir = path.dirname(fileURLToPath(import.meta.url));
     const schemaPath = path.resolve(thisDir, "..", "fresco_laundry.sql");
     const dump = await fs.readFile(schemaPath, "utf8");
-    const ddl = dump
+    const statements = dump
       .split(/;\s*(?:\r?\n|$)/)
       .map((statement) => statement.replace(/--[^\r\n]*/g, "").trim())
-      .filter((statement) => /^(CREATE TABLE|ALTER TABLE)\b/i.test(statement))
-      .map((statement) => {
-        if (!/^CREATE TABLE `admins`/i.test(statement)) return statement;
-        return statement.replace(
-          /\n\) ENGINE=/i,
-          ",\n  PRIMARY KEY (`admin_id`),\n  UNIQUE KEY `username` (`username`)\n) ENGINE="
-        );
-      })
-      .filter((statement) => !/^ALTER TABLE `admins`\s+ADD PRIMARY KEY/i.test(statement));
+      .filter((statement) => /^(CREATE TABLE|ALTER TABLE)\b/i.test(statement));
+
+    // Some MySQL servers require each primary key to be present when the table is created.
+    const addPrimaryKey = /^ALTER TABLE (`[^`]+`)\s+ADD (PRIMARY KEY \([^)]*\))\s*(?:,\s*|$)/i;
+    const addAutoIncrement = /^ALTER TABLE (`[^`]+`)\s+MODIFY [^,]+\bAUTO_INCREMENT\b/i;
+    const primaryKeys = new Map();
+    const autoIncrements = new Map();
+    for (const statement of statements) {
+      const key = addPrimaryKey.exec(statement);
+      if (key) primaryKeys.set(key[1], key[2]);
+      const autoIncrement = addAutoIncrement.exec(statement);
+      if (autoIncrement) autoIncrements.set(autoIncrement[1], statement);
+    }
+
+    const ddl = statements.flatMap((statement) => {
+      const table = /^CREATE TABLE (`[^`]+`)/i.exec(statement)?.[1];
+      if (table) {
+        const primaryKey = primaryKeys.get(table);
+        const createTable = primaryKey
+          ? statement.replace(/\r?\n\) ENGINE=/i, `,\n  ${primaryKey}\n) ENGINE=`)
+          : statement;
+        // Finish the key column before later tables can reference it.
+        const autoIncrement = autoIncrements.get(table);
+        return autoIncrement ? [createTable, autoIncrement] : [createTable];
+      }
+      if (addAutoIncrement.test(statement)) return [];
+
+      const match = addPrimaryKey.exec(statement);
+      if (!match) return [statement];
+      const rest = statement.slice(match[0].length);
+      return rest ? [`ALTER TABLE ${match[1]}\n  ${rest}`] : [];
+    });
 
     if (ddl.length < 20) {
       throw new Error("Could not find the expected table schema in fresco_laundry.sql.");

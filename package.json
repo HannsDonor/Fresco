@@ -16,6 +16,7 @@
     "cy:run": "npm run e2e:db && start-server-and-test e2e:server http://localhost:3000 \"node scripts/run-cypress.mjs run --e2e\"",
     "cy:component:open": "node scripts/run-cypress.mjs open --component",
     "cy:component:run": "node scripts/run-cypress.mjs run --component",
+    "test:functional": "node scripts/check-e2e-port.mjs && npm run e2e:db && start-server-and-test e2e:server http://localhost:3000 \"node scripts/run-cypress.mjs run --e2e --spec cypress/e2e/functional.cy.ts\"",
     "test:e2e": "npm run cy:run"
   },
   "dependencies": {

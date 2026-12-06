@@ -69,8 +69,7 @@ html:has(.landing-page) { scroll-behavior: smooth; scroll-padding-top: 80px; }
 .landing-page .landing-service-bottom { display: flex; align-items: end; justify-content: space-between; gap: 8px; padding-top: 20px; margin-top: 24px; border-top: 1px solid #e8eff3; }
 .landing-page .landing-service-price { font-size: 1.375rem; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; min-width: 0; }
 .landing-page .landing-service-price small { display: block; margin-bottom: 1px; font-size: .6875rem; font-weight: 400; color: #617583; }
-.landing-page .landing-service-book { min-height: 40px; padding: 9px 17px; border-color: #cde7f4; border-radius: 11px; background: #eff9ff; color: #096f99; font-size: .8125rem; }
-.landing-page .landing-service-book:hover { background: #087eae; color: #fff; border-color: #087eae; }
+.landing-page .landing-service-book { min-height: 40px; padding: 9px 17px; border-radius: 11px; font-size: .8125rem; }
 .landing-page .landing-empty-state { margin-top: 36px; padding: 44px 24px; border: 1px solid var(--landing-line); border-radius: 8px; background: #f5fbff; text-align: center; }
 .landing-page .landing-process {
   position: relative;

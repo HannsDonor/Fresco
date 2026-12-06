@@ -189,7 +189,7 @@ export default function ServicesSection() {
                       </span>
                       <Link
                         href={`/book?service_id=${service.service_id}`}
-                        className="landing-button landing-service-book"
+                        className="landing-button landing-button-primary landing-service-book"
                         aria-label={`Book ${service.name}`}
                       >
                         Book

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import BookingHeader from "./BookingHeader";
 import OrderReceipt, { type CustomerOrder } from "./OrderReceipt";
+import WaterBubbles from "./WaterBubbles";
 import "@/app/booking.css";
 import "@/app/order-experience.css";
 
@@ -62,7 +63,8 @@ export default function OrderConfirmation({ token }: { token: string }) {
   return (
     <div className="booking-page order-page order-confirmation-page">
       <BookingHeader />
-      <main className="booking-main">
+      <main className="booking-main water-background">
+        <WaterBubbles />
         <div className="order-confirmation-shell">
           {loading ? (
             <div className="booking-panel booking-empty-state order-enter" role="status">

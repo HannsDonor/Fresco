@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowRight, CircleAlert, Hash, History, LoaderCircle, Radar } from "lucide-react";
 import { TRACKING_TOKEN_STORAGE_KEY } from "@/lib/constants";
 import BookingHeader from "./BookingHeader";
+import WaterBubbles from "./WaterBubbles";
 import "@/app/booking.css";
 import "@/app/tracking-lookup.css";
 
@@ -73,7 +74,8 @@ export default function TrackLookup() {
   return (
     <div className="booking-page tracking-lookup">
       <BookingHeader />
-      <main className="lookup-main">
+      <main className="lookup-main water-background">
+        <WaterBubbles />
         <section className="booking-panel lookup-panel" aria-labelledby="lookup-heading" data-submitting={submitting}>
           <div className="lookup-content">
             <div className="lookup-radar" aria-hidden="true">

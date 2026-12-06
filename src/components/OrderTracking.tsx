@@ -12,6 +12,7 @@ import { isDeliveryFulfillment } from "@/lib/fulfillment";
 import { formatDateTime } from "@/lib/format";
 import BookingHeader from "./BookingHeader";
 import OrderReceipt, { OrderStatusIcon, orderTone, type CustomerOrder } from "./OrderReceipt";
+import WaterBubbles from "./WaterBubbles";
 import "@/app/booking.css";
 import "@/app/order-experience.css";
 
@@ -117,7 +118,8 @@ export default function OrderTracking({ token }: { token: string }) {
   return (
     <div data-cy="tracking-view" data-ready={!loading} className="booking-page order-page order-tracking-page">
       <BookingHeader />
-      <main className="booking-main">
+      <main className="booking-main water-background">
+        <WaterBubbles />
         <div className="order-tracking-shell">
           {loading ? (
             <div className="booking-panel booking-empty-state order-enter" role="status">

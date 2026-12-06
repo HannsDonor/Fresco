@@ -19,8 +19,15 @@ html:has(.landing-page) { scroll-behavior: smooth; scroll-padding-top: 80px; }
 .landing-page .landing-container { width: min(100% - 64px, 1184px); margin-inline: auto; }
 .landing-page .landing-skip { position: fixed; left: 16px; top: -100px; z-index: 100; padding: 10px 20px; border-radius: 8px; background: #fff; color: var(--landing-blue); }
 .landing-page .landing-skip:focus { top: 12px; }
-.landing-page .landing-header { position: sticky; top: 0; z-index: 50; background: #ffffffed; border-bottom: 1px solid #e8f0f4; backdrop-filter: blur(16px); transition: box-shadow 220ms, background 220ms; }
-.landing-page .landing-header.is-scrolled { background: #fffffff2; box-shadow: 0 4px 20px #173d5610; }
+.landing-page .landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: #f5f8fa;
+  border-bottom: 1px solid #e8f0f4;
+  transition: box-shadow 220ms;
+}
+.landing-page .landing-header.is-scrolled { box-shadow: 0 4px 20px #173d5610; }
 .landing-page .landing-nav { position: relative; min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
 .landing-page .landing-brand { display: inline-flex; flex-shrink: 0; align-items: center; gap: 10px; font-size: 1.6rem; font-weight: 700; line-height: 1; }
 .landing-page .landing-brand-mark { display: grid; place-items: center; width: 40px; height: 42px; border-radius: 10px; color: #fff; background: #0ba1d9; }

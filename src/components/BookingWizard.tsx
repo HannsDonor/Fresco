@@ -38,6 +38,7 @@ import {
 import { getBookingTotal, getDeliveryFee, isDeliveryFulfillment, paymentDescription } from "@/lib/fulfillment";
 import { getShopDate, hasPickupLeadTime, PICKUP_LEAD_TIME_MESSAGE } from "@/lib/pickupSchedule";
 import BookingHeader from "./BookingHeader";
+import WaterBubbles from "./WaterBubbles";
 import LaundryLoadArt from "./LaundryLoadArt";
 import "@/app/booking.css";
 
@@ -637,7 +638,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     >
       <BookingHeader />
 
-      <main className="booking-main">
+      <main className="booking-main water-background">
+        <WaterBubbles />
         <div className="booking-shell">
           <div className="booking-intro">
             <span className="booking-eyebrow">

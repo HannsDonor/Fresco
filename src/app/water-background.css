@@ -1,0 +1,82 @@
+.water-background {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: radial-gradient(ellipse at 12% 0%, #f7fdff, transparent 54%),
+    radial-gradient(ellipse at 87% 20%, #d8f5fc, transparent 56%),
+    linear-gradient(165deg, #eefaff 5%, #dceffa 66%, #cce9fb);
+}
+.water-background::before,
+.water-background::after {
+  --foam-color: #f8fdff;
+  position: absolute;
+  bottom: 0;
+  z-index: -1;
+  width: clamp(150px, 29vw, 440px);
+  height: 76px;
+  background:
+    radial-gradient(circle 5px at 23% 25%, var(--foam-color) 94%, transparent),
+    radial-gradient(circle 4px at 55% 43%, var(--foam-color) 94%, transparent),
+    radial-gradient(ellipse 12% 23px at 5% 87%, var(--foam-color) 97%, transparent),
+    radial-gradient(ellipse 12% 37px at 23% 98%, var(--foam-color) 97%, transparent),
+    radial-gradient(ellipse 14% 27px at 42% 93%, var(--foam-color) 97%, transparent),
+    radial-gradient(ellipse 11% 24px at 60% 100%, var(--foam-color) 97%, transparent),
+    radial-gradient(ellipse 10% 14px at 77% 100%, var(--foam-color) 97%, transparent),
+    radial-gradient(ellipse 49% 18px at 38% 100%, var(--foam-color) 97%, transparent);
+  opacity: .72;
+  pointer-events: none;
+  content: "";
+}
+.water-background::before { left: -12px; }
+.water-background::after { right: -12px; transform: scale(-1, .82); transform-origin: bottom; }
+.water-background-bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: .42;
+  pointer-events: none;
+}
+.water-background-bubbles span {
+  position: absolute;
+  inset-block: 0;
+  width: var(--bubble-size);
+  animation: water-background-rise calc(var(--bubble-duration, 20s) * var(--bubble-duration-scale, 1))
+    linear var(--bubble-delay, 0s) infinite;
+}
+.water-background-bubbles span::before {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid #388fbd;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fff 64%, transparent 68%) 22% 22% / 31% 20% no-repeat,
+    radial-gradient(circle, #fff 63%, transparent 68%) 51% 15% / 12% 12% no-repeat,
+    radial-gradient(circle at 31% 27%, #e9fbff 0 62%, #bce8fa 63% 100%);
+  box-shadow: inset -3px -4px 0 #77c6e9;
+  content: "";
+}
+.water-background-bubbles span:nth-child(1) { --bubble-size: 65px; --bubble-delay: -16s; --bubble-rest: 13%; left: 4%; }
+.water-background-bubbles span:nth-child(2) { --bubble-size: 24px; --bubble-duration: 18s; --bubble-delay: -12s; --bubble-rest: 7%; left: 21%; }
+.water-background-bubbles span:nth-child(3) { --bubble-size: 47px; --bubble-duration: 22s; --bubble-delay: -19s; --bubble-rest: 13%; right: 12%; }
+.water-background-bubbles span:nth-child(4) { --bubble-size: 82px; --bubble-duration: 25s; --bubble-delay: -9s; --bubble-drift: -20px; --bubble-rest: 36%; right: -22px; }
+.water-background-bubbles span:nth-child(5) { --bubble-size: 43px; --bubble-duration: 23s; --bubble-delay: -5s; --bubble-rest: 78%; left: 2%; }
+.water-background-bubbles span:nth-child(6) { --bubble-size: 68px; --bubble-duration: 26s; --bubble-delay: -3s; --bubble-rest: 91%; left: 33%; }
+.water-background-bubbles span:nth-child(7) { --bubble-size: 36px; --bubble-delay: -6s; --bubble-drift: -12px; --bubble-rest: 86%; right: 17%; }
+
+@keyframes water-background-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12%, 86% { opacity: 1; }
+  50% { transform: translate(var(--bubble-drift, 16px), -50%); }
+  100% { transform: translate(0, calc(-100% - var(--bubble-size) - 8px)); opacity: 0; }
+}
+
+@media (max-width: 767px) {
+  .water-background-bubbles { --bubble-duration-scale: 1.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-background-bubbles span { animation: none; }
+  .water-background-bubbles span::before { top: var(--bubble-rest); }
+}

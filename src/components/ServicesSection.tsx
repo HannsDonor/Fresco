@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import LandingReveal from "./LandingReveal";
+import WaterBubbles from "./WaterBubbles";
 import { RefreshCw } from "lucide-react";
 import { reportLandingLoad, subscribeLandingRetry } from "@/lib/landingData";
 import {
@@ -124,7 +125,8 @@ export default function ServicesSection() {
   }
 
   return (
-    <section id="services" className="landing-section" aria-labelledby="services-title" aria-busy={loading}>
+    <section id="services" className="landing-section water-background" aria-labelledby="services-title" aria-busy={loading}>
+      <WaterBubbles />
       <div className="landing-container">
         <LandingReveal className="landing-section-heading">
           <span className="landing-eyebrow">

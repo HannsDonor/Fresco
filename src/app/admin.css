@@ -164,7 +164,14 @@
 .admin-password-toggle { position: absolute; right: 5px; top: 50%; display: grid; place-items: center; width: 36px; height: 36px; transform: translateY(-50%); border-radius: 6px; color: var(--admin-muted); }
 .admin-password-toggle:hover { background: #edf8ff; color: var(--admin-blue); }
 .admin-password-toggle:active:not(:disabled) { transform: translateY(-50%); }
-.admin-login-main { position: relative; z-index: 1; display: grid; flex: 1; place-items: center; padding: 42px 20px; }
+.admin-login-main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 42px 20px;
+}
 .admin-login-card { width: 100%; max-width: 460px; padding: 30px 34px; }
 .admin-login-intro { margin-bottom: 26px; text-align: center; }
 .admin-login-mark { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto 20px; border: 1px solid var(--admin-line); border-radius: 12px; color: var(--admin-blue); background: #edf8ff; }

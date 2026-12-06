@@ -3,15 +3,16 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList, Clock, Eye, Info, ShoppingBasket, WashingMachine, type LucideIcon } from "lucide-react";
-import type { AdminOrderRow, DashboardData, DashboardPeriod, DashboardStatusCount } from "@/lib/types";
-import { formatDate, formatDateShort, formatPrice, formatTime } from "@/lib/format";
+import type { AdminOrderRow, DashboardPeriod, DashboardStatusCount, OperationsDashboardData, ReadyDelivery } from "@/lib/types";
+import { formatDate, formatDateShort, formatTime } from "@/lib/format";
 import { isDeliveryFulfillment } from "@/lib/fulfillment";
 import StatusBadge from "./StatusBadge";
 import { AdminNotice } from "./AdminUI";
+import { DashboardPeriodSelect, DashboardTrend } from "./DashboardTrend";
 
 const DASHBOARD_POLL_INTERVAL_MS = 5 * 60_000;
 
-const KPI_CARDS: { key: keyof DashboardData["summary"]; label: string; icon: LucideIcon; help: string }[] = [
+const KPI_CARDS: { key: keyof OperationsDashboardData["summary"]; label: string; icon: LucideIcon; help: string }[] = [
   { key: "total", label: "Total Orders", icon: ClipboardList, help: "All recorded orders, including cancelled and rejected requests." },
   { key: "pending", label: "Pending Orders", icon: Clock, help: "Requests with Pending status, awaiting the shop's decision." },
   { key: "active", label: "Active Orders", icon: WashingMachine, help: "Orders with Accepted or In Progress status." },
@@ -22,7 +23,7 @@ const KPI_CARDS: { key: keyof DashboardData["summary"]; label: string; icon: Luc
 const STATUS_HEX: Record<string, string> = { Pending: "#b17b23", Accepted: "#087eae", "In Progress": "#0ba1d9", "Ready for Pickup": "#0784bb", "Ready for Delivery": "#556b7a", Completed: "#23776b", Delivered: "#638f83", Cancelled: "#ad4a52", Rejected: "#9b5168" };
 const color = (status: string) => STATUS_HEX[status] ?? "#7a8c98";
 
-function KpiCard({ card, data }: { card: (typeof KPI_CARDS)[number]; data: DashboardData }) {
+function KpiCard({ card, data }: { card: (typeof KPI_CARDS)[number]; data: OperationsDashboardData }) {
   const id = useId();
   const [dismissed, setDismissed] = useState(false);
   const detailStatuses = card.key === "active" ? ["Accepted", "In Progress"]
@@ -40,7 +41,7 @@ function KpiCard({ card, data }: { card: (typeof KPI_CARDS)[number]; data: Dashb
 function Empty({ children }: { children: React.ReactNode }) { return <p className="admin-chart-empty">{children}</p>; }
 
 export default function AdminDashboard() {
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [data, setData] = useState<OperationsDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [changingPeriod, setChangingPeriod] = useState(false);
@@ -54,7 +55,7 @@ export default function AdminDashboard() {
       activeRequest = controller;
 
       try {
-        const response = await fetch(`/api/admin/dashboard${period === "daily" ? "" : `?period=${period}`}`, {
+        const response = await fetch(`/api/admin/dashboard?view=operations&period=${period}`, {
           signal: controller.signal,
           cache: "no-store",
         });
@@ -86,7 +87,7 @@ export default function AdminDashboard() {
   const utilization = data ? (data.capacity.usedKg / Math.max(data.capacity.dailyCapacityKg, 1)) * 100 : 0;
 
   return <div className="admin-dashboard space-y-6" data-cy="admin-dashboard">
-    <div className="admin-page-heading"><div><h1>Dashboard</h1><p className="admin-page-description">A clear view of your laundry shop, from requests to collections.</p></div></div>
+    <div className="admin-page-heading"><div><h1>Dashboard</h1><p className="admin-page-description">Manage recent orders, deliveries, and pickups.</p></div></div>
     {error ? <AdminNotice type="error">Unable to load dashboard data. The dashboard will retry automatically.</AdminNotice> : null}
     {loading ? <div className="admin-kpi-grid" aria-label="Loading dashboard" role="status">{KPI_CARDS.map((card) => <div key={card.key} className="admin-card admin-kpi"><span className="admin-skeleton" /><span className="admin-skeleton" /></div>)}</div> : data ? <>
       <div className="admin-kpi-grid">{KPI_CARDS.map(card => <KpiCard key={card.key} card={card} data={data} />)}</div>
@@ -97,29 +98,24 @@ export default function AdminDashboard() {
       </section>
       <div className="admin-dashboard-charts">
         <StatusOverview statusCounts={data.statusCounts} />
-        <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>Payment Method Distribution</h2><p>Confirmed payment transactions · all time</p></div></div>
-          {!analytics?.methods.length ? <Empty>No confirmed payments recorded yet.</Empty> : <>
-            <div className="admin-payment-count"><strong>{analytics.methods.reduce((sum, item) => sum + item.count, 0).toLocaleString()}</strong><span>confirmed transactions</span></div>
-            <div className="admin-method-stack" aria-hidden="true">{analytics.methods.map((item, index) => <span key={item.method} style={{ flex: item.count, background: index % 2 ? "#556b7a" : "#087eae" }} />)}</div>
-            <ul className="admin-method-legend">{analytics.methods.map((item, index) => {
-              const total = analytics.methods.reduce((sum, method) => sum + method.count, 0);
-              return <li key={item.method}><span className="admin-legend-dot" style={{ background: index % 2 ? "#556b7a" : "#087eae" }} /><div><strong>{item.method}</strong><small>{formatPrice(item.collected)} collected</small></div><span>{item.count} <small>({((item.count / total) * 100).toFixed(1)}%)</small></span></li>;
-            })}</ul>
-            <p className="admin-chart-footnote">Collected: {formatPrice(analytics.collectedTotal)}. Pending records: {formatPrice(analytics.pendingTotal)}.</p>
-          </>}
+        <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>Most Requested Laundry Services</h2><p>Top 5 services by actual order count · all time</p></div><Link href="/admin/services" className="admin-text-link">Manage services<ArrowUpRight size={15} /></Link></div>
+          {!analytics?.services.length ? <Empty>No service requests recorded yet.</Empty> : <div className="admin-service-bars">{analytics.services.slice(0, 5).map((service) => <div key={service.name} title={`${service.name}: ${service.count} orders`}><div><span>{service.name}</span><strong>{service.count.toLocaleString()} <small>orders</small></strong></div><span className="admin-service-track"><span style={{ width: `${(service.count / Math.max(...analytics.services.map((item) => item.count), 1)) * 100}%` }} /></span></div>)}</div>}
         </section>
       </div>
-      <section className="admin-trends-section" aria-labelledby="trends-heading"><div className="admin-trends-heading"><div><h2 id="trends-heading">Activity over time</h2><p className="admin-page-description">Orders by booking date. Collected revenue by payment date.</p></div>
-        <select aria-label="Chart time range" value={period} disabled={changingPeriod} onChange={(event) => { setPeriod(event.target.value as DashboardPeriod); setChangingPeriod(true); }}><option value="daily">Daily · last 14 days</option><option value="weekly">Weekly · last 12 weeks</option><option value="monthly">Monthly · last 12 months</option></select>
-      </div><div className="admin-dashboard-charts" aria-busy={changingPeriod}>
-        <TrendChart title="Order Trends" metric="orders" series={analytics?.series ?? []} />
-        <TrendChart title="Revenue Overview" metric="collected" series={analytics?.series ?? []} />
-      </div>{analytics && analytics.undatedCollected > 0 ? <p className="admin-chart-footnote">{formatPrice(analytics.undatedCollected)} in confirmed payments has no payment date and is included in all-time collected revenue only.</p> : null}</section>
-      <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>Most Requested Laundry Services</h2><p>Top 5 services by actual order count · all time</p></div><Link href="/admin/services" className="admin-text-link">Manage services<ArrowUpRight size={15} /></Link></div>
-        {!analytics?.services.length ? <Empty>No service requests recorded yet.</Empty> : <div className="admin-service-bars">{analytics.services.slice(0, 5).map((service) => <div key={service.name} title={`${service.name}: ${service.count} orders`}><div><span>{service.name}</span><strong>{service.count.toLocaleString()} <small>orders</small></strong></div><span className="admin-service-track"><span style={{ width: `${(service.count / Math.max(...analytics.services.map((item) => item.count), 1)) * 100}%` }} /></span></div>)}</div>}
+      <RecentOrders orders={data.recentOrders.slice(0, 5)} />
+      <div className="admin-dashboard-schedules">
+        <DeliveryQueue orders={data.readyDeliveries ?? []} />
+        <TodayPickups orders={data.todayPickups} date={data.capacity.date} />
+      </div>
+      <section aria-labelledby="trends-heading">
+        <div className="admin-trends-heading">
+          <h2 id="trends-heading">Booking Activity</h2>
+          <DashboardPeriodSelect period={period} disabled={changingPeriod} onChange={nextPeriod => { setPeriod(nextPeriod); setChangingPeriod(true); }} />
+        </div>
+        <div aria-busy={changingPeriod}>
+          <DashboardTrend metric="orders" series={analytics?.series.map(point => ({ ...point, value: point.orders })) ?? []} />
+        </div>
       </section>
-      <RecentOrders orders={data.recentOrders} />
-      <TodayPickups orders={data.todayPickups} date={data.capacity.date} />
     </> : !error ? <AdminNotice type="info">Dashboard data is unavailable.</AdminNotice> : null}
   </div>;
 }
@@ -140,33 +136,54 @@ function StatusOverview({ statusCounts }: { statusCounts: DashboardStatusCount[]
   </section>;
 }
 
-function TrendChart({ title, metric, series }: { title: string; metric: "orders" | "collected"; series: NonNullable<DashboardData["analytics"]>["series"] }) {
-  const total = series.reduce((sum, point) => sum + point[metric], 0);
-  const peak = Math.max(...series.map((point) => point[metric]), 1);
-  return <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>{title}</h2><p>{metric === "orders" ? "Orders created in this period" : "Confirmed payments collected in this period"}</p></div><strong className="admin-chart-total">{metric === "orders" ? total.toLocaleString() : formatPrice(Number(total.toFixed(2)))}</strong></div>
-    {!series.length || !total ? <Empty>{metric === "orders" ? "No orders in this period." : "No confirmed payments in this period."}</Empty> : <><div className="admin-chart-axis"><span>{metric === "orders" ? peak : formatPrice(peak)}</span><span>{metric === "orders" ? "orders" : "collected"}</span></div>
-      <div className="admin-bars" data-cy={`chart-${metric}`}>{series.map((point) => <div key={point.date} className="admin-bar-column" tabIndex={0} role="img" aria-label={`${point.label}: ${metric === "orders" ? `${point[metric]} orders` : `${formatPrice(point[metric])} collected`}`}>
-        <span className="admin-bar-space"><span className="admin-bar" style={{ height: `${(point[metric] / peak) * 100}%` }} /></span><span className="admin-bar-label">{point.label}</span>
-        <span className="admin-chart-tooltip" role="tooltip">{point.label}<strong>{metric === "orders" ? `${point[metric]} orders` : formatPrice(point[metric])}</strong></span>
-      </div>)}</div></>}
-  </section>;
-}
-
 function RecentOrders({ orders }: { orders: AdminOrderRow[] }) {
   return <section className="admin-card admin-recent-orders"><div className="admin-card-heading"><h2>Recent Orders</h2><Link href="/admin/orders" className="admin-text-link">View all<ArrowUpRight size={15} /></Link></div>
     {!orders.length ? <Empty>No orders yet.</Empty> : <>
       <div className="admin-table-desktop admin-table-scroll" role="region" aria-label="Recent orders table" tabIndex={0}>
-        <table className="admin-table"><thead><tr><th>Order reference</th><th>Customer / service</th><th>Pickup date</th><th>Status</th><th className="text-right">Total</th><th className="text-right">Action</th></tr></thead>
+        <table className="admin-table"><thead><tr><th>Order reference</th><th>Customer / service</th><th>Pickup date</th><th>Method</th><th>Status</th><th className="text-right">Action</th></tr></thead>
           <tbody>{orders.map(order => <tr key={order.order_id}>
             <td><strong>{order.order_reference}</strong></td><td><strong className="admin-cell-name" title={order.customer_name}>{order.customer_name}</strong><small className="admin-cell-secondary" title={order.service_name}>{order.service_name}</small></td>
-            <td>{formatDateShort(order.pickup_date)}</td><td><StatusBadge status={order.order_status} /></td><td className="text-right"><strong>{formatPrice(order.total_amount)}</strong></td>
+            <td>{formatDateShort(order.pickup_date)}</td><td>{order.fulfillment_method}</td><td><StatusBadge status={order.order_status} /></td>
             <td className="text-right"><Link href={`/admin/orders?order=${order.order_id}`} className="admin-view-button" aria-label={`View order ${order.order_reference}`} title="View order"><Eye size={17} aria-hidden="true" /></Link></td>
           </tr>)}</tbody>
         </table>
       </div>
-      <div className="admin-table-mobile admin-recent-mobile" role="region" aria-label="Recent orders list" tabIndex={0}>{orders.map(order => <Link key={order.order_id} href={`/admin/orders?order=${order.order_id}`} aria-label={`View order ${order.order_reference}`}><div><strong>{order.order_reference}</strong><StatusBadge status={order.order_status} /><span className="admin-view-button" aria-hidden="true"><Eye size={17} /></span></div><p>{order.customer_name}</p><div><span>{order.service_name}</span><strong>{formatPrice(order.total_amount)}</strong></div></Link>)}</div>
+      <div className="admin-table-mobile admin-recent-mobile" role="region" aria-label="Recent orders list" tabIndex={0}>{orders.map(order => <Link key={order.order_id} href={`/admin/orders?order=${order.order_id}`} aria-label={`View order ${order.order_reference}`}><div><strong>{order.order_reference}</strong><StatusBadge status={order.order_status} /><span className="admin-view-button" aria-hidden="true"><Eye size={17} /></span></div><p>{order.customer_name}</p><div><span>{order.service_name}</span><span>{order.fulfillment_method}</span></div></Link>)}</div>
     </>}
   </section>;
+}
+
+function DeliveryQueue({ orders }: { orders: ReadyDelivery[] }) {
+  return (
+    <section className="admin-card admin-chart-panel" aria-labelledby="delivery-queue-heading">
+      <div className="admin-card-heading">
+        <div><h2 id="delivery-queue-heading">Deliveries to Dispatch</h2><p>Orders ready to go out, oldest pickup first.</p></div>
+        <Link href="/admin/orders?status=Ready+for+Delivery" className="admin-text-link">View all<ArrowUpRight size={15} /></Link>
+      </div>
+      {orders.length === 0 ? (
+        <p className="text-sm text-slate-500">No orders are ready for delivery.</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-slate-100">
+            {orders.slice(0, 6).map(order => (
+              <li key={order.order_id}>
+                <Link href={`/admin/orders?order=${order.order_id}`} className="flex items-center justify-between gap-3 rounded py-3 text-sm">
+                  <span className="min-w-0">
+                    <strong className="block wrap-break-word font-medium">{order.customer_name}</strong>
+                    <small className="block wrap-break-word text-slate-500">
+                      {order.order_reference} · {order.delivery_address || "No delivery address recorded"}
+                    </small>
+                  </span>
+                  <ArrowUpRight className="shrink-0 text-brand-600" size={16} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {orders.length > 6 ? <p className="admin-chart-footnote">Showing 6 of {orders.length} deliveries.</p> : null}
+        </>
+      )}
+    </section>
+  );
 }
 
 function TodayPickups({ orders, date }: { orders: AdminOrderRow[]; date: string }) {

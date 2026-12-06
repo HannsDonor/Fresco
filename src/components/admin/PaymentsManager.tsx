@@ -17,6 +17,7 @@ import { PAYMENT_STATUSES } from "@/lib/constants";
 import { PaymentBadge } from "@/components/admin/StatusBadge";
 import { AdminNotice, AdminDialog, ConfirmDialog, Pagination, usePagination } from "@/components/admin/AdminUI";
 import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
+import PaymentsOverview from "@/components/admin/PaymentsOverview";
 
 type StatusFilter = "all" | (typeof PAYMENT_STATUSES)[number];
 type DateFilter = "all" | "today";
@@ -182,6 +183,9 @@ export default function PaymentsManager() {
         </div>
       </div>
 
+      <PaymentsOverview refreshVersion={reloadKey} />
+
+      <h2>Payment Records</h2>
       <div className="grid gap-4 sm:grid-cols-3">
         <SummaryCard
           label="Records"

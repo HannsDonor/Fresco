@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import type { RowDataPacket } from "mysql2";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { LAUNDRY_STATUSES } from "@/lib/constants";
-import { getDashboardAnalytics } from "@/lib/dashboardAnalytics";
-import type { DashboardPeriod } from "@/lib/types";
+import { FULFILLMENT_METHODS, LAUNDRY_STATUSES } from "@/lib/constants";
+import { getDashboardAnalytics, getOrderAnalytics, parseDashboardPeriod } from "@/lib/dashboardAnalytics";
 
 export const dynamic = "force-dynamic";
 
@@ -115,9 +114,21 @@ export async function GET(request: Request) {
       [today]
     );
 
-    const requestedPeriod = new URL(request.url).searchParams.get("period");
-    const period: DashboardPeriod = requestedPeriod === "weekly" || requestedPeriod === "monthly" ? requestedPeriod : "daily";
-    const analytics = await getDashboardAnalytics(pool, period, new Date());
+    // Pickup dates describe when laundry comes in. Ready for Delivery identifies work awaiting dispatch.
+    const [readyDeliveries] = await pool.query<RowDataPacket[]>(
+      `SELECT o.order_id, o.order_reference, COALESCE(o.customer_name, c.name) AS customer_name,
+              o.delivery_address
+       FROM laundry_orders o JOIN customers c ON c.customer_id = o.customer_id
+       WHERE o.fulfillment_method = ? AND o.order_status = 'Ready for Delivery'
+       ORDER BY o.pickup_date ASC, o.pickup_time ASC, o.order_id ASC`,
+      [FULFILLMENT_METHODS[1]],
+    );
+
+    const params = new URL(request.url).searchParams;
+    const period = parseDashboardPeriod(params.get("period"));
+    const analytics = params.get("view") === "operations"
+      ? await getOrderAnalytics(pool, period, new Date())
+      : await getDashboardAnalytics(pool, period, new Date());
 
     return NextResponse.json({
       success: true,
@@ -131,6 +142,7 @@ export async function GET(request: Request) {
       statusCounts,
       recentOrders: recentRows,
       todayPickups: pickupRows,
+      readyDeliveries,
       analytics,
     });
   } catch {

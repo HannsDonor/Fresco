@@ -33,7 +33,7 @@ describe("StatusBadge", () => {
 describe("PaymentsManager", () => {
   it("marks a pending payment as paid and displays success feedback", () => {
     let isPaid = false;
-    cy.intercept("GET", "**/api/admin/payments*", (request) => {
+    cy.intercept({ method: "GET", pathname: "/api/admin/payments" }, (request) => {
       request.reply({
         body: {
           success: true,
@@ -51,6 +51,20 @@ describe("PaymentsManager", () => {
         },
       });
     }).as("payments");
+    cy.intercept({ method: "GET", pathname: "/api/admin/payments/analytics" }, (request) => {
+      const collected = isPaid ? 120 : 0;
+      request.reply({ body: {
+        success: true,
+        analytics: {
+          period: request.query.period,
+          series: [{ date: "2026-11-01", label: "Nov 1", collected }],
+          methods: isPaid ? [{ method: "Cash", count: 1, collected }] : [],
+          collectedTotal: collected,
+          pendingTotal: isPaid ? 0 : 120,
+          undatedCollected: 0,
+        },
+      } });
+    }).as("paymentAnalytics");
     cy.intercept("PATCH", "/api/admin/payments/7", (request) => {
       expect(request.body).to.deep.equal({ payment_status: "Paid" });
       isPaid = true;
@@ -59,11 +73,18 @@ describe("PaymentsManager", () => {
     cy.mount(<PaymentsManager />);
 
     cy.wait("@payments");
+    cy.wait("@paymentAnalytics").its("request.query.period").should("eq", "daily");
+    cy.contains("h2", "Revenue Overview").should("be.visible");
+    cy.contains("h2", "Payment Method Distribution").should("be.visible");
+    cy.get('select[aria-label="Chart time range"]').select("weekly");
+    cy.wait("@paymentAnalytics").its("request.query.period").should("eq", "weekly");
     cy.contains("tr", "FRC-0042").contains("button", "Mark Paid").filter(":visible").click();
     cy.get('[role="dialog"]').contains("button", "Confirm payment").click();
     cy.wait("@markPaid");
     cy.contains("Payment marked as Paid.").should("be.visible");
     cy.wait("@payments");
+    cy.wait("@paymentAnalytics").its("request.query.period").should("eq", "weekly");
+    cy.get('[data-cy="chart-collected"]').should("contain", "₱120");
     cy.contains("tr", "FRC-0042").should("contain.text", "Paid");
   });
 });

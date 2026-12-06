@@ -81,20 +81,43 @@ export interface DashboardData {
   statusCounts: DashboardStatusCount[];
   recentOrders: AdminOrderRow[];
   todayPickups: AdminOrderRow[];
+  readyDeliveries?: ReadyDelivery[];
   analytics?: DashboardAnalytics;
+}
+
+export interface ReadyDelivery {
+  order_id: number;
+  order_reference: string;
+  customer_name: string;
+  delivery_address: string | null;
 }
 
 export type DashboardPeriod = "daily" | "weekly" | "monthly";
 
-export interface DashboardAnalytics {
+type TrendDate = { date: string; label: string };
+
+export interface OrderAnalytics {
   period: DashboardPeriod;
-  series: { date: string; label: string; orders: number; collected: number }[];
+  series: (TrendDate & { orders: number })[];
   services: { name: string; count: number }[];
+}
+
+export interface PaymentAnalytics {
+  period: DashboardPeriod;
+  series: (TrendDate & { collected: number })[];
   methods: { method: string; count: number; collected: number }[];
   collectedTotal: number;
   pendingTotal: number;
   undatedCollected: number;
 }
+
+export interface DashboardAnalytics extends Omit<OrderAnalytics, "series">, Omit<PaymentAnalytics, "series"> {
+  series: (TrendDate & { orders: number; collected: number })[];
+}
+
+export type OperationsDashboardData = Omit<DashboardData, "analytics"> & {
+  analytics?: OrderAnalytics;
+};
 
 export interface AdminServiceRow {
   service_id: number;

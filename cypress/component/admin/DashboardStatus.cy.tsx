@@ -12,7 +12,9 @@ const dashboard: DashboardData = {
   ],
   recentOrders: [],
   todayPickups: [],
+  readyDeliveries: [{ order_id: 42, order_reference: "FRC-0042", customer_name: "Maria Santos", delivery_address: "12 Rizal Street" }],
 };
+const dashboardRequest = { method: "GET", pathname: "/api/admin/dashboard" };
 
 type BrowserNode = { nodeId: number; attributes?: string[]; children?: BrowserNode[]; contentDocument?: BrowserNode; shadowRoots?: BrowserNode[] };
 const hoveredNodes = new Map<string, number>();
@@ -46,18 +48,54 @@ function hoverKpi(id: string, active: boolean) {
 }
 
 describe("Dashboard status distribution", () => {
+  it("puts KPIs first and lays out the two schedule cards side by side on desktop", () => {
+    cy.viewport(1440, 900);
+    cy.intercept(dashboardRequest, { body: { success: true, ...dashboard } }).as("dashboard");
+    cy.mount(<div className="admin-portal"><AdminDashboard /></div>);
+    cy.wait("@dashboard");
+
+    cy.get('[data-cy="admin-dashboard"]').should($dashboard => {
+      const kpis = $dashboard.find(".admin-kpi-grid")[0].getBoundingClientRect();
+      const capacity = $dashboard.find(".admin-capacity")[0].getBoundingClientRect();
+      const overview = $dashboard.find(".admin-dashboard-charts")[0].getBoundingClientRect();
+      const recent = $dashboard.find(".admin-recent-orders")[0].getBoundingClientRect();
+      const [dispatch, pickups] = [...$dashboard.find(".admin-dashboard-schedules > section")]
+        .map(section => section.getBoundingClientRect());
+
+      expect(kpis.bottom).to.be.lessThan(capacity.top);
+      expect(capacity.bottom).to.be.lessThan(overview.top);
+      expect(overview.bottom).to.be.lessThan(recent.top);
+      expect(recent.bottom).to.be.lessThan(dispatch.top);
+      expect(dispatch.top).to.equal(pickups.top);
+      expect(dispatch.right).to.be.lessThan(pickups.left);
+    });
+    cy.get('[aria-labelledby="delivery-queue-heading"]').within(() => {
+      cy.contains("a", "FRC-0042").should("have.attr", "href", "/admin/orders?order=42");
+      cy.contains("12 Rizal Street").should("be.visible");
+    });
+    cy.contains("h2", "Revenue Overview").should("not.exist");
+    cy.contains("h2", "Payment Method Distribution").should("not.exist");
+
+    cy.viewport(375, 900);
+    cy.get(".admin-dashboard-schedules > section").should($sections => {
+      const [dispatch, pickups] = [...$sections].map(section => section.getBoundingClientRect());
+      expect(dispatch.left).to.equal(pickups.left);
+      expect(dispatch.bottom).to.be.lessThan(pickups.top);
+    });
+  });
+
   it("fetches dashboard data every five minutes and keeps the selected chart range", () => {
     let total = 8;
     cy.clock(0, ["setInterval", "clearInterval"]);
     cy.window().then(win => {
       cy.spy(win, "fetch").as("dashboardFetch");
     });
-    cy.intercept({ method: "GET", pathname: "/api/admin/dashboard" }, request => {
+    cy.intercept(dashboardRequest, request => {
       request.reply({ success: true, ...dashboard, summary: { ...dashboard.summary, total: total++ } });
     }).as("dashboard");
     cy.mount(<div className="admin-portal"><AdminDashboard /></div>);
 
-    cy.wait("@dashboard");
+    cy.wait("@dashboard").its("request.query.view").should("eq", "operations");
     cy.contains("button", /^Refresh$/).should("not.exist");
     cy.get('[data-cy="kpi-total"] > strong').should("have.text", "8");
     cy.tick(299_999);
@@ -74,7 +112,7 @@ describe("Dashboard status distribution", () => {
   });
 
   it("omits blank statuses and calculates the chart from named statuses while retaining the all-order KPI", () => {
-    cy.intercept("GET", "/api/admin/dashboard", { body: { success: true, ...dashboard } }).as("dashboard");
+    cy.intercept(dashboardRequest, { body: { success: true, ...dashboard } }).as("dashboard");
     cy.mount(<div className="admin-portal"><AdminDashboard /></div>);
     cy.wait("@dashboard");
     cy.get('[data-cy="kpi-total"] > strong').should("have.text", "8");
@@ -89,7 +127,7 @@ describe("Dashboard status distribution", () => {
   });
 
   it("shows an accurate empty state when every order has a blank status", () => {
-    cy.intercept("GET", "/api/admin/dashboard", { body: { success: true, ...dashboard, statusCounts: [{ status: "", count: 8 }] } }).as("dashboard");
+    cy.intercept(dashboardRequest, { body: { success: true, ...dashboard, statusCounts: [{ status: "", count: 8 }] } }).as("dashboard");
     cy.mount(<div className="admin-portal"><AdminDashboard /></div>);
     cy.wait("@dashboard");
     cy.get('[data-cy="kpi-total"] > strong').should("have.text", "8");
@@ -98,7 +136,7 @@ describe("Dashboard status distribution", () => {
   });
 
   it("shows information when any KPI card is hovered and uses real status breakdowns", () => {
-    cy.intercept("GET", "/api/admin/dashboard", { body: { success: true, ...dashboard } }).as("dashboard");
+    cy.intercept(dashboardRequest, { body: { success: true, ...dashboard } }).as("dashboard");
     cy.mount(<div className="admin-portal"><AdminDashboard /></div>);
     cy.wait("@dashboard");
     ["total", "pending", "active", "readyForPickup", "completed", "todayOrders"].forEach(key => {
@@ -115,7 +153,7 @@ describe("Dashboard status distribution", () => {
 
   it("supports keyboard dismissal and keeps mobile KPI information inside the screen", () => {
     cy.viewport(320, 900);
-    cy.intercept("GET", "/api/admin/dashboard", { body: { success: true, ...dashboard } }).as("dashboard");
+    cy.intercept(dashboardRequest, { body: { success: true, ...dashboard } }).as("dashboard");
     cy.mount(<div className="admin-portal"><AdminDashboard /></div>);
     cy.wait("@dashboard");
     ["total", "pending", "active", "readyForPickup", "completed", "todayOrders"].forEach(key => {

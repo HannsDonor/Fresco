@@ -206,7 +206,7 @@
 .admin-capacity[data-tone="near"] .admin-capacity-bar > span { background: #b17b23; }
 .admin-capacity[data-tone="full"] .admin-capacity-bar > span { background: #ad4a52; }
 .admin-capacity-meta { display: flex; justify-content: space-between; gap: 16px; margin-top: 9px; color: var(--admin-muted); font-size: .75rem; }
-.admin-dashboard-charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.admin-dashboard-charts, .admin-dashboard-schedules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .admin-chart-panel { padding: 23px 24px; }
 .admin-chart-empty { display: grid; place-items: center; min-height: 160px; color: var(--admin-muted); font-size: .8125rem; text-align: center; }
 .admin-status-chart { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 22px; align-items: center; }
@@ -263,7 +263,7 @@
 .admin-recent-mobile > a > div { display: flex; justify-content: space-between; align-items: start; gap: 15px; font-size: .75rem; }
 .admin-recent-mobile p { margin-top: 7px; font-weight: 500; overflow-wrap: anywhere; }
 .admin-recent-mobile > a > div:last-child { margin-top: 6px; color: var(--admin-muted); }
-.admin-schedule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 15px 26px; }
+.admin-schedule { display: grid; gap: 15px; }
 .admin-schedule > a { display: flex; align-items: start; gap: 13px; padding-top: 15px; border-top: 1px solid var(--admin-line); }
 .admin-schedule-time { flex-shrink: 0; padding: 7px 9px; border-radius: 6px; background: #edf8ff; color: var(--admin-blue); font-size: .75rem; font-weight: 500; }
 .admin-schedule > a > div { flex: 1; }
@@ -287,10 +287,9 @@
   .admin-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .admin-status-chart { grid-template-columns: 1fr; }
   .admin-donut { width: 135px; margin: 0 auto 10px; }
-  .admin-schedule { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .admin-dashboard-charts { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .admin-dashboard-charts, .admin-dashboard-schedules { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .admin-status-chart { grid-template-columns: 135px minmax(0, 1fr); }
   .admin-capacity { padding: 20px; }
 }

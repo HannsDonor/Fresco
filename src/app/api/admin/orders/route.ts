@@ -22,7 +22,7 @@ SELECT o.order_id, o.order_reference, o.tracking_token, o.service_id,
        o.order_status, o.total_amount, o.created_at, o.updated_at,
        c.customer_id, COALESCE(o.customer_name, c.name) AS customer_name, c.phone AS customer_phone,
        s.name AS service_name,
-       (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.order_id = o.order_id) AS total_paid,
+       (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.order_id = o.order_id AND p.payment_status = 'Paid') AS total_paid,
        (SELECT p.payment_status FROM payments p WHERE p.order_id = o.order_id ORDER BY p.payment_id DESC LIMIT 1) AS payment_status,
        (SELECT p.payment_method FROM payments p WHERE p.order_id = o.order_id ORDER BY p.payment_id DESC LIMIT 1) AS payment_method
 FROM laundry_orders o

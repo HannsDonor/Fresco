@@ -1,547 +1,156 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import {
-  CalendarDays,
-  CheckCircle2,
-  ClipboardList,
-  Clock,
-  Eye,
-  LoaderCircle,
-  RefreshCw,
-  ShoppingBag,
-  AlertTriangle,
-  type LucideIcon,
-} from "lucide-react";
-import type { AdminOrderRow, DashboardData, DashboardStatusCount } from "@/lib/types";
-import { formatDateShort, formatPrice, formatTime } from "@/lib/format";
-import { statusColor } from "@/lib/status";
-import StatusBadge from "@/components/admin/StatusBadge";
+import { ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList, Clock, Eye, Info, RefreshCw, ShoppingBasket, WashingMachine, type LucideIcon } from "lucide-react";
+import type { AdminOrderRow, DashboardData, DashboardPeriod, DashboardStatusCount } from "@/lib/types";
+import { formatDate, formatDateShort, formatPrice, formatTime } from "@/lib/format";
+import { isDeliveryFulfillment } from "@/lib/fulfillment";
+import StatusBadge from "./StatusBadge";
+import { AdminNotice } from "./AdminUI";
 
-interface KpiCard {
-  key: keyof DashboardData["summary"];
-  label: string;
-  icon: LucideIcon;
-  iconClasses: string;
-}
-
-const KPI_CARDS: KpiCard[] = [
-  { key: "total", label: "Total Orders", icon: ClipboardList, iconClasses: "bg-brand-500 text-white" },
-  { key: "pending", label: "Pending Orders", icon: Clock, iconClasses: "bg-amber-100 text-amber-600" },
-  { key: "active", label: "Active Orders", icon: LoaderCircle, iconClasses: "bg-sky-100 text-sky-600" },
-  { key: "readyForPickup", label: "Ready Orders", icon: ShoppingBag, iconClasses: "bg-indigo-100 text-indigo-600" },
-  { key: "completed", label: "Completed Orders", icon: CheckCircle2, iconClasses: "bg-emerald-100 text-emerald-600" },
-  { key: "todayOrders", label: "Today's Orders", icon: CalendarDays, iconClasses: "bg-brand-100 text-brand-600" },
+const KPI_CARDS: { key: keyof DashboardData["summary"]; label: string; icon: LucideIcon; help: string }[] = [
+  { key: "total", label: "Total Orders", icon: ClipboardList, help: "All recorded orders, including cancelled and rejected requests." },
+  { key: "pending", label: "Pending Orders", icon: Clock, help: "Requests with Pending status, awaiting the shop's decision." },
+  { key: "active", label: "Active Orders", icon: WashingMachine, help: "Orders with Accepted or In Progress status." },
+  { key: "readyForPickup", label: "Ready Orders", icon: ShoppingBasket, help: "Orders marked Ready for Pickup or Ready for Delivery." },
+  { key: "completed", label: "Completed Orders", icon: CheckCircle2, help: "Orders marked Completed or Delivered." },
+  { key: "todayOrders", label: "Today's Orders", icon: CalendarDays, help: "Orders created today, based on the shop server's calendar date." },
 ];
+const STATUS_HEX: Record<string, string> = { Pending: "#b17b23", Accepted: "#087eae", "In Progress": "#0ba1d9", "Ready for Pickup": "#0784bb", "Ready for Delivery": "#556b7a", Completed: "#23776b", Delivered: "#638f83", Cancelled: "#ad4a52", Rejected: "#9b5168" };
+const color = (status: string) => STATUS_HEX[status] ?? "#7a8c98";
 
-const cardClasses = "rounded-2xl bg-white shadow-sm ring-1 ring-brand-100";
-const emptyStateClasses =
-  "mt-5 rounded-xl bg-brand-50/70 px-4 py-10 text-center text-sm font-medium text-slate-500 ring-1 ring-brand-100";
-const tableHeadClasses =
-  "sticky top-0 z-10 bg-white pb-3 text-xs font-semibold uppercase tracking-wide text-slate-400";
-
-function CardHeader({ title, action }: { title: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="text-base font-bold text-slate-900">{title}</h2>
-      {action}
-    </div>
-  );
+function KpiCard({ card, data }: { card: (typeof KPI_CARDS)[number]; data: DashboardData }) {
+  const id = useId();
+  const [dismissed, setDismissed] = useState(false);
+  const detailStatuses = card.key === "active" ? ["Accepted", "In Progress"]
+    : card.key === "readyForPickup" ? ["Ready for Pickup", "Ready for Delivery"]
+      : card.key === "completed" ? ["Completed", "Delivered"] : [];
+  return <div className="admin-card admin-kpi" data-cy={`kpi-${card.key}`} tabIndex={0}
+    aria-label={`${card.label}: ${data.summary[card.key]}`} aria-describedby={id} data-tip-dismissed={dismissed}
+    onMouseEnter={() => setDismissed(false)} onFocus={() => setDismissed(false)}
+    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setDismissed(true); } }}>
+    <div className="admin-kpi-top"><span className="admin-kpi-icon"><card.icon size={19} aria-hidden="true" /></span><Info size={15} className="admin-kpi-info" aria-hidden="true" /></div>
+    <strong>{data.summary[card.key].toLocaleString()}</strong><span className="admin-kpi-label">{card.label}</span>
+    <div id={id} role="tooltip" className="admin-kpi-tooltip"><p>{card.help}</p>{detailStatuses.length > 0 && <dl>{detailStatuses.map(status => <div key={status}><dt>{status}</dt><dd>{data.statusCounts.find(item => item.status === status)?.count ?? 0}</dd></div>)}</dl>}</div>
+  </div>;
 }
-
-function SkeletonKpi() {
-  return (
-    <div className="rounded-2xl bg-white p-5 ring-1 ring-brand-100">
-      <div className="h-11 w-11 animate-pulse rounded-xl bg-brand-100" />
-      <div className="mt-4 h-8 w-14 animate-pulse rounded-md bg-brand-100" />
-      <div className="mt-2 h-3.5 w-24 animate-pulse rounded bg-brand-100" />
-    </div>
-  );
-}
-
-function SkeletonTableRows({ rows = 4 }: { rows?: number }) {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: rows }).map((_, index) => (
-        <div key={index} className="flex items-center gap-4">
-          {Array.from({ length: 6 }).map((__, col) => (
-            <div
-              key={col}
-              className={`h-3.5 animate-pulse rounded bg-brand-100 ${col === 0 ? "w-24" : "flex-1"}`}
-            />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
+function Empty({ children }: { children: React.ReactNode }) { return <p className="admin-chart-empty">{children}</p>; }
 
 export default function AdminDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-
+  const [period, setPeriod] = useState<DashboardPeriod>("daily");
   useEffect(() => {
     let cancelled = false;
-
     async function fetchDashboard() {
       try {
-        const response = await fetch("/api/admin/dashboard");
+        const response = await fetch(`/api/admin/dashboard${period === "daily" ? "" : `?period=${period}`}`);
         const json = await response.json().catch(() => null);
         if (cancelled) return;
-        if (!response.ok || !json?.success) {
-          setError(true);
-        } else {
-          setData(json);
-          setError(false);
-        }
-      } catch {
-        if (!cancelled) setError(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+        if (!response.ok || !json?.success) setError(true);
+        else { setData(json); setError(false); }
+      } catch { if (!cancelled) setError(true); }
+      finally { if (!cancelled) { setLoading(false); setRefreshing(false); } }
     }
-
     fetchDashboard();
-    const interval = window.setInterval(() => {
-      fetchDashboard();
-    }, 60_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [reloadKey]);
+    const interval = window.setInterval(fetchDashboard, 60_000);
+    return () => { cancelled = true; window.clearInterval(interval); };
+  }, [period, reloadKey]);
+  const analytics = data?.analytics;
+  const utilization = data ? (data.capacity.usedKg / Math.max(data.capacity.dailyCapacityKg, 1)) * 100 : 0;
 
-  const summary = data?.summary;
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-[15px] text-slate-500">
-          A quick overview of the laundry shop.
-        </p>
-      </div>
-
-      {loading ? (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <SkeletonKpi key={index} />
-            ))}
-          </div>
-          <div className="grid gap-6 lg:grid-cols-5">
-            <div className="rounded-2xl bg-white p-6 ring-1 ring-brand-100 lg:col-span-2">
-              <div className="h-4 w-40 animate-pulse rounded bg-brand-100" />
-              <div className="mt-6 space-y-3">
-                <SkeletonTableRows rows={8} />
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white p-6 ring-1 ring-brand-100 lg:col-span-3">
-              <div className="h-4 w-40 animate-pulse rounded bg-brand-100" />
-              <div className="mt-6 space-y-3">
-                <SkeletonTableRows rows={6} />
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : error || !data ? (
-        <div className="flex flex-col items-center gap-4 rounded-2xl bg-white px-6 py-16 text-center ring-1 ring-brand-100">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500 ring-1 ring-red-100">
-            <AlertTriangle className="h-7 w-7" />
-          </span>
-          <p className="text-[15px] font-medium text-slate-600">
-            Unable to load dashboard data. Please try again.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setError(false);
-              setLoading(true);
-              setReloadKey((key) => key + 1);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Retry
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
-            {KPI_CARDS.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div key={card.key} className={`${cardClasses} flex flex-col p-5`}>
-                  <span
-                    className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.iconClasses}`}
-                  >
-                    <Icon className="h-5 w-5" strokeWidth={2.2} />
-                  </span>
-                  <p className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900">
-                    {summary ? summary[card.key].toLocaleString() : "-"}
-                  </p>
-                  <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {card.label}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className={cardClasses}>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Today&apos;s Capacity</h2>
-                <p className="mt-1 text-xs font-medium text-slate-500">
-                  Active orders scheduled for {data.capacity.date}
-                </p>
-              </div>
-              <p className="text-lg font-extrabold text-slate-900">
-                {data.capacity.usedKg} / {data.capacity.dailyCapacityKg} kg
-              </p>
-            </div>
-            <div className="px-5 pb-5">
-              <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    data.capacity.usedKg > data.capacity.dailyCapacityKg
-                      ? "bg-red-500"
-                      : data.capacity.usedKg >= data.capacity.dailyCapacityKg
-                        ? "bg-amber-500"
-                        : "bg-brand-500"
-                  }`}
-                  style={{
-                    width: `${Math.min(
-                      (data.capacity.usedKg / Math.max(data.capacity.dailyCapacityKg, 1)) * 100,
-                      100
-                    )}%`,
-                  }}
-                />
-              </div>
-              <p className="mt-2 text-xs font-semibold text-slate-500">
-                {data.capacity.remainingKg} kg capacity remaining
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-5">
-            <StatusOverview statusCounts={data.statusCounts} total={summary?.total ?? 0} />
-            <RecentOrders orders={data.recentOrders} />
-          </div>
-
-          <TodayPickups orders={data.todayPickups} />
-        </div>
-      )}
+  return <div className="admin-dashboard space-y-6" data-cy="admin-dashboard">
+    <div className="admin-page-heading"><div><h1>Dashboard</h1><p className="admin-page-description">A clear view of your laundry shop, from requests to collections.</p></div>
+      <button type="button" className="admin-button admin-button-secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => { setRefreshing(true); setReloadKey((key) => key + 1); }}><RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />Refresh</button>
     </div>
-  );
+    {error ? <AdminNotice type="error">Unable to load dashboard data. Please try again using Refresh.</AdminNotice> : null}
+    {loading ? <div className="admin-kpi-grid" aria-label="Loading dashboard" role="status">{KPI_CARDS.map((card) => <div key={card.key} className="admin-card admin-kpi"><span className="admin-skeleton" /><span className="admin-skeleton" /></div>)}</div> : data ? <>
+      <div className="admin-kpi-grid">{KPI_CARDS.map(card => <KpiCard key={card.key} card={card} data={data} />)}</div>
+      <section className="admin-card admin-capacity" data-tone={utilization >= 100 ? "full" : utilization >= 85 ? "near" : "normal"} aria-labelledby="capacity-title">
+        <div className="admin-capacity-heading"><div><h2 id="capacity-title">Today&apos;s Capacity</h2><p>Accepted and In Progress orders scheduled for {formatDate(data.capacity.date)}</p></div><strong>{data.capacity.usedKg} <small>/ {data.capacity.dailyCapacityKg} kg</small></strong></div>
+        <div className="admin-capacity-bar" role="progressbar" aria-label="Today's capacity utilization" aria-valuenow={Math.min(utilization, 100)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${data.capacity.usedKg} of ${data.capacity.dailyCapacityKg} kg, ${Math.round(utilization)} percent used`}><span style={{ width: `${Math.min(utilization, 100)}%` }} /></div>
+        <div className="admin-capacity-meta"><span>{data.capacity.remainingKg} kg remaining</span><span>{Math.round(utilization)}% used{utilization >= 100 ? " · Capacity reached" : utilization >= 85 ? " · Nearly full" : ""}</span></div>
+      </section>
+      <div className="admin-dashboard-charts">
+        <StatusOverview statusCounts={data.statusCounts} />
+        <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>Payment Method Distribution</h2><p>Confirmed payment transactions · all time</p></div></div>
+          {!analytics?.methods.length ? <Empty>No confirmed payments recorded yet.</Empty> : <>
+            <div className="admin-payment-count"><strong>{analytics.methods.reduce((sum, item) => sum + item.count, 0).toLocaleString()}</strong><span>confirmed transactions</span></div>
+            <div className="admin-method-stack" aria-hidden="true">{analytics.methods.map((item, index) => <span key={item.method} style={{ flex: item.count, background: index % 2 ? "#556b7a" : "#087eae" }} />)}</div>
+            <ul className="admin-method-legend">{analytics.methods.map((item, index) => {
+              const total = analytics.methods.reduce((sum, method) => sum + method.count, 0);
+              return <li key={item.method}><span className="admin-legend-dot" style={{ background: index % 2 ? "#556b7a" : "#087eae" }} /><div><strong>{item.method}</strong><small>{formatPrice(item.collected)} collected</small></div><span>{item.count} <small>({((item.count / total) * 100).toFixed(1)}%)</small></span></li>;
+            })}</ul>
+            <p className="admin-chart-footnote">Collected: {formatPrice(analytics.collectedTotal)}. Pending records: {formatPrice(analytics.pendingTotal)}.</p>
+          </>}
+        </section>
+      </div>
+      <section className="admin-trends-section" aria-labelledby="trends-heading"><div className="admin-trends-heading"><div><h2 id="trends-heading">Activity over time</h2><p className="admin-page-description">Orders by booking date. Collected revenue by payment date.</p></div>
+        <select aria-label="Chart time range" value={period} disabled={refreshing} onChange={(event) => { setPeriod(event.target.value as DashboardPeriod); setRefreshing(true); }}><option value="daily">Daily · last 14 days</option><option value="weekly">Weekly · last 12 weeks</option><option value="monthly">Monthly · last 12 months</option></select>
+      </div><div className="admin-dashboard-charts" aria-busy={refreshing}>
+        <TrendChart title="Order Trends" metric="orders" series={analytics?.series ?? []} />
+        <TrendChart title="Revenue Overview" metric="collected" series={analytics?.series ?? []} />
+      </div>{analytics && analytics.undatedCollected > 0 ? <p className="admin-chart-footnote">{formatPrice(analytics.undatedCollected)} in confirmed payments has no payment date and is included in all-time collected revenue only.</p> : null}</section>
+      <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>Most Requested Laundry Services</h2><p>Top 5 services by actual order count · all time</p></div><Link href="/admin/services" className="admin-text-link">Manage services<ArrowUpRight size={15} /></Link></div>
+        {!analytics?.services.length ? <Empty>No service requests recorded yet.</Empty> : <div className="admin-service-bars">{analytics.services.slice(0, 5).map((service) => <div key={service.name} title={`${service.name}: ${service.count} orders`}><div><span>{service.name}</span><strong>{service.count.toLocaleString()} <small>orders</small></strong></div><span className="admin-service-track"><span style={{ width: `${(service.count / Math.max(...analytics.services.map((item) => item.count), 1)) * 100}%` }} /></span></div>)}</div>}
+      </section>
+      <RecentOrders orders={data.recentOrders} />
+      <TodayPickups orders={data.todayPickups} date={data.capacity.date} />
+    </> : !error ? <AdminNotice type="info">Dashboard data is unavailable.</AdminNotice> : null}
+  </div>;
 }
 
-interface DonutSegment {
-  key: string;
-  color: string;
-  dash: number;
-  offset: number;
-}
-
-function StatusDonut({
-  statusCounts,
-  total,
-}: {
-  statusCounts: DashboardStatusCount[];
-  total: number;
-}) {
-  const size = 168;
-  const strokeWidth = 22;
-  const radius = (size - strokeWidth) / 2;
+function StatusOverview({ statusCounts }: { statusCounts: DashboardStatusCount[] }) {
+  const recordedStatuses = statusCounts.filter(item => item.status.trim().length > 0);
+  const total = recordedStatuses.reduce((sum, item) => sum + item.count, 0);
+  const radius = 64;
   const circumference = 2 * Math.PI * radius;
-  const visible = statusCounts.filter((entry) => entry.count > 0);
-
-  const segments = visible.reduce<DonutSegment[]>((accumulated, entry) => {
-    const consumed = accumulated.reduce((sum, segment) => sum + segment.dash, 0);
-    const dash = (entry.count / total) * circumference;
-    return [
-      ...accumulated,
-      {
-        key: entry.status,
-        color: statusColor(entry.status).hex,
-        dash,
-        offset: -consumed,
-      },
-    ];
-  }, []);
-
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg
-        viewBox={`0 0 ${size} ${size}`}
-        className="-rotate-90"
-        role="img"
-        aria-label="Order status breakdown"
-      >
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="#f1f5f9"
-          strokeWidth={strokeWidth}
-        />
-        {segments.map((segment) => (
-          <circle
-            key={segment.key}
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={segment.color}
-            strokeWidth={strokeWidth}
-            strokeDasharray={`${segment.dash} ${circumference - segment.dash}`}
-            strokeDashoffset={segment.offset}
-            strokeLinecap="butt"
-          >
-            <title>{`${segment.key}: ${visible.find((entry) => entry.status === segment.key)?.count}`}</title>
-          </circle>
-        ))}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-extrabold tracking-tight text-slate-900">
-          {total.toLocaleString()}
-        </span>
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Orders
-        </span>
-      </div>
-    </div>
-  );
+  const segments = recordedStatuses.filter(item => item.count > 0);
+  return <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>Order Status Overview</h2><p>Orders with a recorded status</p></div></div>
+    {!total ? <Empty>No orders with a recorded status yet.</Empty> : <div className="admin-status-chart"><div className="admin-donut"><svg viewBox="0 0 168 168" role="img" aria-label={`Order status distribution, ${total} orders with a recorded status`}>
+      <circle cx="84" cy="84" r={radius} fill="none" stroke="#edf2f5" strokeWidth="21" />
+      {segments.map((item, index) => { const dash = (item.count / total) * circumference; const offset = -segments.slice(0, index).reduce((sum, previous) => sum + previous.count, 0) / total * circumference; return <circle key={item.status} cx="84" cy="84" r={radius} fill="none" stroke={color(item.status)} strokeWidth="21" strokeDasharray={`${dash} ${circumference - dash}`} strokeDashoffset={offset} transform="rotate(-90 84 84)"><title>{`${item.status}: ${item.count} (${((item.count / total) * 100).toFixed(1)}%)`}</title></circle>; })}
+    </svg><div><strong>{total.toLocaleString()}</strong><span>orders</span></div></div>
+      <ul className="admin-status-legend">{recordedStatuses.map((item) => <li key={item.status} data-cy="status-count" data-status={item.status} data-count={item.count}><span className="admin-legend-dot" style={{ background: color(item.status) }} /><span>{item.status}</span><strong>{item.count.toLocaleString()}</strong><small>{((item.count / total) * 100).toFixed(1)}%</small></li>)}</ul>
+    </div>}
+  </section>;
 }
 
-function StatusOverview({
-  statusCounts,
-  total,
-}: {
-  statusCounts: DashboardStatusCount[];
-  total: number;
-}) {
-  const hasOrders = total > 0;
-  const max = statusCounts.reduce((peak, entry) => Math.max(peak, entry.count), 0);
-
-  return (
-    <div className={`${cardClasses} flex flex-col p-6 lg:col-span-2`}>
-      <CardHeader title="Order Status Overview" />
-
-      {!hasOrders ? (
-        <div className={emptyStateClasses}>No orders yet.</div>
-      ) : (
-        <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-          <StatusDonut statusCounts={statusCounts} total={total} />
-
-          <ul className="w-full min-w-0 flex-1 space-y-2.5">
-            {statusCounts.map((entry) => {
-              const share = total > 0 ? Math.round((entry.count / total) * 100) : 0;
-              return (
-                <li key={entry.status}>
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="flex min-w-0 items-center gap-2 font-medium text-slate-600">
-                      <span
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${statusColor(entry.status).dot}`}
-                      />
-                      <span className="truncate">{entry.status}</span>
-                    </span>
-                    <span className="flex shrink-0 items-baseline gap-1.5">
-                      <span className="font-bold text-slate-900">
-                        {entry.count.toLocaleString()}
-                      </span>
-                      <span className="text-xs font-medium text-slate-400">{share}%</span>
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className={`h-full rounded-full ${statusColor(entry.status).bar}`}
-                      style={{ width: `${max > 0 ? (entry.count / max) * 100 : 0}%` }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
+function TrendChart({ title, metric, series }: { title: string; metric: "orders" | "collected"; series: NonNullable<DashboardData["analytics"]>["series"] }) {
+  const total = series.reduce((sum, point) => sum + point[metric], 0);
+  const peak = Math.max(...series.map((point) => point[metric]), 1);
+  return <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>{title}</h2><p>{metric === "orders" ? "Orders created in this period" : "Confirmed payments collected in this period"}</p></div><strong className="admin-chart-total">{metric === "orders" ? total.toLocaleString() : formatPrice(Number(total.toFixed(2)))}</strong></div>
+    {!series.length || !total ? <Empty>{metric === "orders" ? "No orders in this period." : "No confirmed payments in this period."}</Empty> : <><div className="admin-chart-axis"><span>{metric === "orders" ? peak : formatPrice(peak)}</span><span>{metric === "orders" ? "orders" : "collected"}</span></div>
+      <div className="admin-bars" data-cy={`chart-${metric}`}>{series.map((point) => <div key={point.date} className="admin-bar-column" tabIndex={0} role="img" aria-label={`${point.label}: ${metric === "orders" ? `${point[metric]} orders` : `${formatPrice(point[metric])} collected`}`}>
+        <span className="admin-bar-space"><span className="admin-bar" style={{ height: `${(point[metric] / peak) * 100}%` }} /></span><span className="admin-bar-label">{point.label}</span>
+        <span className="admin-chart-tooltip" role="tooltip">{point.label}<strong>{metric === "orders" ? `${point[metric]} orders` : formatPrice(point[metric])}</strong></span>
+      </div>)}</div></>}
+  </section>;
 }
 
 function RecentOrders({ orders }: { orders: AdminOrderRow[] }) {
-  return (
-    <div className={`${cardClasses} flex flex-col p-6 lg:col-span-3`}>
-      <CardHeader
-        title="Recent Orders"
-        action={
-          <Link
-            href="/admin/orders"
-            className="text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700"
-          >
-            View all
-          </Link>
-        }
-      />
-
-      {orders.length === 0 ? (
-        <div className={emptyStateClasses}>No orders yet.</div>
-      ) : (
-        <>
-          <div className="mt-5 hidden max-h-80 overflow-auto md:block">
-          <table className="w-full min-w-[640px] text-left">
-            <thead>
-              <tr className="border-b border-slate-100">
-                <th className={`${tableHeadClasses} pr-4`}>Order Reference</th>
-                <th className={`${tableHeadClasses} pr-4`}>Customer</th>
-                <th className={`${tableHeadClasses} pr-4`}>Service</th>
-                <th className={`${tableHeadClasses} pr-4`}>Pickup Date</th>
-                <th className={tableHeadClasses}>Status</th>
-                <th className={`${tableHeadClasses} pr-4 text-right`}>Total</th>
-                <th className={`${tableHeadClasses} text-right`}>Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {orders.map((order) => (
-                <tr key={order.order_id} className="text-sm">
-                  <td className="py-3 pr-4 font-mono text-[13px] font-semibold text-slate-700">
-                    {order.order_reference}
-                  </td>
-                  <td className="py-3 pr-4 font-medium text-slate-700">{order.customer_name}</td>
-                  <td className="py-3 pr-4 text-slate-500">{order.service_name}</td>
-                  <td className="py-3 pr-4 text-slate-500">
-                    {formatDateShort(order.pickup_date)}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <StatusBadge status={order.order_status} />
-                  </td>
-                  <td className="py-3 pr-4 text-right font-bold text-slate-800">
-                    {formatPrice(order.total_amount)}
-                  </td>
-                  <td className="py-3 text-right">
-                    <Link
-                      href={`/admin/orders?order=${order.order_id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      View
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-5 space-y-3 md:hidden">
-          {orders.map((order) => (
-            <Link
-              key={order.order_id}
-              href={`/admin/orders?order=${order.order_id}`}
-              className="block rounded-2xl border border-slate-100 p-4 transition-colors hover:border-brand-200"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-mono text-[13px] font-semibold text-brand-600">
-                    {order.order_reference}
-                  </p>
-                  <p className="mt-0.5 truncate font-medium text-slate-800">
-                    {order.customer_name}
-                  </p>
-                </div>
-                <StatusBadge status={order.order_status} />
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-sm">
-                <span className="truncate text-slate-500">{order.service_name}</span>
-                <span className="shrink-0 font-bold text-slate-900">
-                  {formatPrice(order.total_amount)}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-slate-400">
-                Pickup {formatDateShort(order.pickup_date)}
-              </p>
-            </Link>
-          ))}
-        </div>
-        </>
-      )}
-    </div>
-  );
+  return <section className="admin-card admin-recent-orders"><div className="admin-card-heading"><h2>Recent Orders</h2><Link href="/admin/orders" className="admin-text-link">View all<ArrowUpRight size={15} /></Link></div>
+    {!orders.length ? <Empty>No orders yet.</Empty> : <>
+      <div className="admin-table-desktop admin-table-scroll" role="region" aria-label="Recent orders table" tabIndex={0}>
+        <table className="admin-table"><thead><tr><th>Order reference</th><th>Customer / service</th><th>Pickup date</th><th>Status</th><th className="text-right">Total</th><th className="text-right">Action</th></tr></thead>
+          <tbody>{orders.map(order => <tr key={order.order_id}>
+            <td><strong>{order.order_reference}</strong></td><td><strong className="admin-cell-name" title={order.customer_name}>{order.customer_name}</strong><small className="admin-cell-secondary" title={order.service_name}>{order.service_name}</small></td>
+            <td>{formatDateShort(order.pickup_date)}</td><td><StatusBadge status={order.order_status} /></td><td className="text-right"><strong>{formatPrice(order.total_amount)}</strong></td>
+            <td className="text-right"><Link href={`/admin/orders?order=${order.order_id}`} className="admin-view-button" aria-label={`View order ${order.order_reference}`} title="View order"><Eye size={17} aria-hidden="true" /></Link></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className="admin-table-mobile admin-recent-mobile" role="region" aria-label="Recent orders list" tabIndex={0}>{orders.map(order => <Link key={order.order_id} href={`/admin/orders?order=${order.order_id}`} aria-label={`View order ${order.order_reference}`}><div><strong>{order.order_reference}</strong><StatusBadge status={order.order_status} /><span className="admin-view-button" aria-hidden="true"><Eye size={17} /></span></div><p>{order.customer_name}</p><div><span>{order.service_name}</span><strong>{formatPrice(order.total_amount)}</strong></div></Link>)}</div>
+    </>}
+  </section>;
 }
 
-function TodayPickups({ orders }: { orders: AdminOrderRow[] }) {
-  return (
-    <div className={`${cardClasses} flex flex-col p-6`}>
-      <div className="flex items-center gap-2.5">
-        <h2 className="text-base font-bold text-slate-900">Today&apos;s Pickup Schedule</h2>
-        <CalendarDays className="h-4 w-4 text-brand-500" />
-      </div>
-
-      {orders.length === 0 ? (
-        <div className={emptyStateClasses}>No pickups scheduled for today.</div>
-      ) : (
-        <>
-          <div className="mt-5 hidden max-h-72 overflow-auto md:block">
-            <table className="w-full min-w-[560px] text-left">
-            <thead>
-              <tr className="border-b border-slate-100">
-                <th className={`${tableHeadClasses} pr-4`}>Order Reference</th>
-                <th className={`${tableHeadClasses} pr-4`}>Customer</th>
-                <th className={`${tableHeadClasses} pr-4`}>Pickup Time</th>
-                <th className={`${tableHeadClasses} pr-4`}>Service</th>
-                <th className={`${tableHeadClasses} text-right`}>Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {orders.map((order) => (
-                <tr key={order.order_id} className="text-sm">
-                  <td className="py-3 pr-4 font-mono text-[13px] font-semibold text-slate-700">
-                    {order.order_reference}
-                  </td>
-                  <td className="py-3 pr-4 font-medium text-slate-700">{order.customer_name}</td>
-                  <td className="py-3 pr-4 font-semibold text-slate-700">
-                    {formatTime(order.pickup_time)}
-                  </td>
-                  <td className="py-3 pr-4 text-slate-500">{order.service_name}</td>
-                  <td className="py-3 text-right">
-                    <StatusBadge status={order.order_status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-5 space-y-3 md:hidden">
-          {orders.map((order) => (
-            <div
-              key={order.order_id}
-              className="flex items-center gap-4 rounded-2xl border border-slate-100 p-4"
-            >
-              <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
-                <span className="text-sm font-extrabold leading-none">
-                  {formatTime(order.pickup_time)}
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-mono text-[13px] font-semibold text-brand-600">
-                  {order.order_reference}
-                </p>
-                <p className="truncate font-medium text-slate-800">{order.customer_name}</p>
-                <p className="truncate text-xs text-slate-500">{order.service_name}</p>
-              </div>
-              <StatusBadge status={order.order_status} />
-            </div>
-          ))}
-        </div>
-        </>
-      )}
-    </div>
-  );
+function TodayPickups({ orders, date }: { orders: AdminOrderRow[]; date: string }) {
+  return <section className="admin-card admin-chart-panel"><div className="admin-card-heading"><div><h2>Today&apos;s Pickup Schedule</h2><p>{formatDate(date)} · shop collections and pickup &amp; delivery bookings</p></div><Link href={`/admin/orders?from=${date}&to=${date}`} className="admin-text-link">View all<ArrowUpRight size={15} /></Link></div>
+    {!orders.length ? <Empty>No pickups scheduled for today.</Empty> : <><div className="admin-schedule">{orders.slice(0, 6).map((order) => <Link href={`/admin/orders?order=${order.order_id}`} key={order.order_id}><span className="admin-schedule-time">{formatTime(order.pickup_time)}</span><div className="min-w-0"><strong>{order.customer_name}</strong><p>{order.order_reference} · {order.service_name}</p><small>{isDeliveryFulfillment(order.fulfillment_method) ? "Pickup & Deliver" : "Shop collection"}</small></div><StatusBadge status={order.order_status} /></Link>)}</div>{orders.length > 6 ? <p className="admin-chart-footnote">Showing 6 of {orders.length} scheduled orders. Use View all for the full schedule.</p> : null}</>}
+  </section>;
 }

@@ -1,12 +1,10 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowLeft,
-  ArrowRight,
   BadgeCheck,
   Banknote,
   BedDouble,
@@ -15,7 +13,6 @@ import {
   Cloud,
   Clock,
   Copy,
-  Home,
   LoaderCircle,
   MapPin,
   Phone,
@@ -34,9 +31,12 @@ import {
   FULFILLMENT_METHODS,
   LOAD_TYPES,
   LOAD_TYPE_LABELS,
-  PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
 } from "@/lib/constants";
+import { isDeliveryFulfillment, paymentDescription } from "@/lib/fulfillment";
+import BookingHeader from "./BookingHeader";
+import LaundryLoadArt from "./LaundryLoadArt";
+import "@/app/booking.css";
 
 interface Service {
   service_id: number;
@@ -89,6 +89,13 @@ const STEP_HEADINGS = [
   "Review Your Order",
 ];
 
+const STEP_DESCRIPTIONS = [
+  "Let's start with a few details so we can take care of your laundry.",
+  "Choose the care your clothes need, then tell us about your load.",
+  "Choose how and when you'd like your laundry taken care of.",
+  "One last look. Make sure everything is just how you'd like it.",
+];
+
 const ICONS: Record<string, LucideIcon> = {
   "check-circle": BadgeCheck,
   "circle-check": BadgeCheck,
@@ -103,10 +110,10 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 const inputClasses =
-  "w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-[15px] text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition-colors focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10";
+  "booking-input w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-[15px] text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition-colors focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10";
 
 const phoneInputClasses =
-  "w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-[5.25rem] pr-4 text-[15px] text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition-colors focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10";
+  "booking-input w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-[5.25rem] pr-4 text-[15px] text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition-colors focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10";
 
 const BOOKING_FORM_STORAGE_KEY = "frescoBookingForm";
 const BOOKING_STEP_STORAGE_KEY = "frescoBookingStep";
@@ -221,6 +228,9 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
   const router = useRouter();
 
   const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState("forward");
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const navigationPending = useRef(false);
   const [cacheRestored, setCacheRestored] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
   const [shop, setShop] = useState<ShopInfo | null>(null);
@@ -245,6 +255,19 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!navigationPending.current) return;
+    navigationPending.current = false;
+    const frame = window.requestAnimationFrame(() => {
+      stepHeading.current?.focus({ preventScroll: true });
+      stepHeading.current?.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [step]);
+
+  useEffect(() => {
     let cancelled = false;
 
     async function loadData() {
@@ -262,10 +285,11 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
       if (serviceData?.success) {
         const list: Service[] = serviceData.services ?? [];
         setServices(list);
-        const preselected = list.some((service) => service.service_id === form.serviceId);
-        if (!preselected) {
-          setForm((current) => ({ ...current, serviceId: 0 }));
-        }
+        setForm((current) =>
+          list.some((service) => service.service_id === current.serviceId)
+            ? current
+            : { ...current, serviceId: 0 }
+        );
       }
       if (shopData?.success) setShop(shopData.data ?? null);
     }
@@ -274,7 +298,6 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -429,14 +452,16 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
   function continueStep() {
     blurActiveElement();
     if (validateStep(step)) {
+      setDirection("forward");
+      navigationPending.current = true;
       setStep((value) => Math.min(value + 1, 4));
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
 
   function backStep() {
+    setDirection("backward");
+    navigationPending.current = true;
     setStep((value) => Math.max(value - 1, 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function submitOrder() {
@@ -492,86 +517,54 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     <div
       data-cy="booking-wizard"
       data-ready={cacheRestored}
-      className="flex min-h-dvh flex-col bg-brand-50"
+      data-step={step}
+      className="booking-page booking-flow"
     >
-      <header className="border-b border-brand-900/5 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white">
-              <WashingMachine className="h-5 w-5" strokeWidth={2.2} />
-            </span>
-            <span className="text-xl font-extrabold tracking-widest text-slate-900">
-              FRESCO
-            </span>
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[15px] font-semibold text-slate-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
-          >
-            <Home className="h-[18px] w-[18px]" />
-            Back to Home
-          </Link>
-        </div>
-      </header>
+      <BookingHeader />
 
-      <main className="flex flex-1 flex-col px-5 py-10 sm:px-8 lg:py-16">
-        <div className="mx-auto w-full max-w-3xl">
-          <div className="text-center">
-            <span className="text-xs font-bold uppercase tracking-[0.25em] text-brand-500">
+      <main className="booking-main">
+        <div className="booking-shell">
+          <div className="booking-intro">
+            <span className="booking-eyebrow">
               Book a Laundry Service
             </span>
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            <h1 ref={stepHeading} tabIndex={-1}>
               {STEP_HEADINGS[step - 1]}
             </h1>
+            <p>{STEP_DESCRIPTIONS[step - 1]}</p>
           </div>
 
-          <div className="mt-8 flex">
+          <nav className="booking-progress" aria-label="Booking progress">
+            <ol>
             {STEPS.map((item, index) => {
               const itemStep = index + 1;
               const active = itemStep === step;
               const complete = itemStep < step;
               return (
-                <Fragment key={item.number}>
-                  <div className="flex flex-1 flex-col items-center gap-1.5">
-                    <span
-                      className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition-colors sm:h-10 sm:w-10 ${
-                        active
-                          ? "bg-brand-500 text-white shadow-lg shadow-brand-500/30 ring-4 ring-brand-500/15"
-                          : complete
-                            ? "bg-brand-600 text-white"
-                            : "bg-white text-slate-400 ring-1 ring-slate-200"
-                      }`}
-                    >
-                      {complete ? <Check className="h-4 w-4" strokeWidth={3} /> : item.number}
+                <li key={item.number} data-state={active ? "active" : complete ? "complete" : "upcoming"} aria-current={active ? "step" : undefined}>
+                    <span className="booking-progress-line" aria-hidden="true"><span /></span>
+                    <span className="booking-step-marker" aria-hidden="true">
+                      {complete ? <Check className="booking-check" size={18} strokeWidth={2} /> : item.number}
                     </span>
-                    <span
-                      className={`hidden text-center text-xs font-semibold leading-none sm:block ${
-                        active ? "text-brand-700" : complete ? "text-slate-700" : "text-slate-400"
-                      }`}
-                    >
+                    <span className="booking-step-label">
                       {item.title}
+                      {complete ? <span className="sr-only">, completed</span> : null}
                     </span>
-                  </div>
-                  {itemStep < STEPS.length ? (
-                    <div
-                      className={`mt-[18px] h-0.5 flex-1 rounded-full sm:mt-5 ${
-                        itemStep <= step ? "bg-brand-400" : "bg-slate-200"
-                      }`}
-                    />
-                  ) : null}
-                </Fragment>
+                </li>
               );
             })}
-          </div>
+            </ol>
+          </nav>
 
-          <div className="mt-8 rounded-[1.75rem] bg-white p-6 shadow-xl shadow-brand-950/5 ring-1 ring-brand-100 sm:p-9 lg:p-10">
+          <div className={`booking-panel ${step === 3 ? "booking-pickup-panel p-6 sm:p-9 lg:p-10" : ""}`}>
+            <div key={step} className="booking-step-content" data-direction={direction}>
             {step === 1 ? (
-              <div className="space-y-5">
-                <div>
+              <div className="booking-customer-grid">
+                <div className="booking-field">
                   <label htmlFor="name" className={labelClasses}>
                     Full Name <span className="text-red-500">*</span>
                   </label>
-                  <div className="relative">
+                  <div className="relative booking-input-wrap">
                     <User className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                     <input
                       data-cy="booking-name"
@@ -579,6 +572,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                       type="text"
                       autoComplete="name"
                       maxLength={50}
+                      aria-invalid={Boolean(errors.name)}
+                      aria-describedby={errors.name ? "name-error" : undefined}
                       placeholder="e.g. Maria Santos"
                       value={form.name}
                       onChange={(event) => setField("name", event.target.value)}
@@ -586,15 +581,15 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                     />
                   </div>
                   {errors.name ? (
-                    <p className="mt-1.5 text-sm font-medium text-red-600">{errors.name}</p>
+                    <p id="name-error" role="alert" className="booking-error">{errors.name}</p>
                   ) : null}
                 </div>
 
-                <div>
+                <div className="booking-field">
                   <label htmlFor="phone" className={labelClasses}>
                     Contact Number <span className="text-red-500">*</span>
                   </label>
-                  <div className="relative">
+                  <div className="relative booking-input-wrap">
                     <Phone className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                     <span className="pointer-events-none absolute left-[2.7rem] top-1/2 -translate-y-1/2 text-[15px] font-semibold text-slate-600">
                       +63
@@ -604,6 +599,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                       id="phone"
                       type="tel"
                       autoComplete="tel"
+                      aria-invalid={Boolean(errors.phone)}
+                      aria-describedby={errors.phone ? "phone-error" : undefined}
                       placeholder="917 123 4567"
                       value={formatPhoneCore(form.phone)}
                       onChange={(event) => setField("phone", phoneCore(event.target.value))}
@@ -611,20 +608,23 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                     />
                   </div>
                   {errors.phone ? (
-                    <p className="mt-1.5 text-sm font-medium text-red-600">{errors.phone}</p>
+                    <p id="phone-error" role="alert" className="booking-error">{errors.phone}</p>
                   ) : null}
                 </div>
 
-                <div>
+                <div className="booking-field booking-field-wide">
                   <label htmlFor="address" className={labelClasses}>
                     Address <span className="text-red-500">*</span>
                   </label>
-                  <div className="relative">
+                  <div className="relative booking-input-wrap">
                     <MapPin className="pointer-events-none absolute left-4 top-4 h-5 w-5 text-slate-400" />
                     <textarea
                       data-cy="booking-address"
                       id="address"
                       rows={3}
+                      autoComplete="street-address"
+                      aria-invalid={Boolean(errors.address)}
+                      aria-describedby={errors.address ? "address-error" : undefined}
                       placeholder="e.g. 123 Rizal Street, Brgy. San Isidro"
                       value={form.address}
                       onChange={(event) => setField("address", event.target.value)}
@@ -632,19 +632,19 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                     />
                   </div>
                   {errors.address ? (
-                    <p className="mt-1.5 text-sm font-medium text-red-600">{errors.address}</p>
+                    <p id="address-error" role="alert" className="booking-error">{errors.address}</p>
                   ) : null}
                 </div>
               </div>
             ) : null}
 
             {step === 2 ? (
-              <div className="space-y-5">
+              <div className="booking-laundry-fields">
                 <div>
                   <span className={labelClasses}>
                     Service Type <span className="text-red-500">*</span>
                   </span>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="booking-service-grid" role="group" aria-label="Service type" aria-describedby={errors.serviceId ? "service-error" : undefined}>
                     {services.map((service) => {
                       const Icon = iconForService(service);
                       const selected = service.service_id === form.serviceId;
@@ -655,36 +655,31 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                           type="button"
                           onClick={() => setField("serviceId", service.service_id)}
                           aria-pressed={selected}
-                          className={`flex items-start gap-3 rounded-2xl p-4 text-left ring-1 transition-all ${
-                            selected
-                              ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500"
-                              : "border-transparent bg-slate-50 ring-slate-200 hover:ring-brand-300"
-                          }`}
+                          className="booking-service-option"
                         >
-                          <span
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                              selected ? "bg-brand-500 text-white" : "bg-white text-brand-500 ring-1 ring-brand-100"
-                            }`}
-                          >
-                            <Icon className="h-5 w-5" />
+                          <span className="booking-service-icon">
+                            <Icon size={24} strokeWidth={1.7} aria-hidden="true" />
                           </span>
-                          <span className="min-w-0">
-                            <span className="block text-sm font-bold text-slate-900">
+                          <span className="booking-selection-check" aria-hidden="true">
+                            {selected ? <Check className="booking-check" size={14} strokeWidth={2} /> : null}
+                          </span>
+                          <span className="booking-service-copy">
+                            <span className="booking-service-name">
                               {service.name}
                             </span>
-                            <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-slate-500">
+                            <span className="booking-service-description">
                               {service.description}
                             </span>
-                            <span className="mt-1.5 block text-sm font-bold text-brand-600">
-                              From {formatCurrency(service.starting_price)}
-                            </span>
+                          </span>
+                          <span className="booking-service-price">
+                            From {formatCurrency(service.starting_price)}
                           </span>
                         </button>
                       );
                     })}
                   </div>
                   {errors.serviceId ? (
-                    <p className="mt-1.5 text-sm font-medium text-red-600">{errors.serviceId}</p>
+                    <p id="service-error" role="alert" className="booking-error">{errors.serviceId}</p>
                   ) : null}
                 </div>
 
@@ -692,8 +687,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   <span className={labelClasses}>
                     Load Type <span className="text-red-500">*</span>
                   </span>
-                  <div className="grid grid-cols-3 gap-3">
-                    {LOAD_TYPES.map((loadType) => {
+                  <div className="booking-load-grid" role="group" aria-label="Load type" aria-describedby={errors.loadType ? "load-error" : undefined}>
+                    {LOAD_TYPES.map((loadType, index) => {
                       const selected = form.loadType === loadType;
                       return (
                         <button
@@ -702,18 +697,14 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                           type="button"
                           onClick={() => setField("loadType", loadType)}
                           aria-pressed={selected}
-                          className={`rounded-2xl px-3 py-4 text-center ring-1 transition-all ${
-                            selected
-                              ? "bg-brand-500 text-white ring-2 ring-brand-500 shadow-lg shadow-brand-500/25"
-                              : "bg-slate-50 text-slate-700 ring-slate-200 hover:ring-brand-300"
-                          }`}
+                          className="booking-load-option"
                         >
-                          <span className="block text-base font-extrabold">{loadType}</span>
-                          <span
-                            className={`mt-1 hidden text-xs font-medium sm:block ${
-                              selected ? "text-brand-50" : "text-slate-500"
-                            }`}
-                          >
+                          <span className="booking-selection-check" aria-hidden="true">
+                            {selected ? <Check className="booking-check" size={14} strokeWidth={2} /> : null}
+                          </span>
+                          <LaundryLoadArt size={index} />
+                          <span className="booking-load-name">{loadType}</span>
+                          <span className="booking-load-capacity">
                             {LOAD_TYPE_LABELS[loadType]}
                           </span>
                         </button>
@@ -721,7 +712,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                     })}
                   </div>
                   {errors.loadType ? (
-                    <p className="mt-1.5 text-sm font-medium text-red-600">{errors.loadType}</p>
+                    <p id="load-error" role="alert" className="booking-error">{errors.loadType}</p>
                   ) : null}
                 </div>
 
@@ -735,7 +726,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                     placeholder="e.g. Use unscented detergent, separate delicate clothes..."
                     value={form.instructions}
                     onChange={(event) => setField("instructions", event.target.value)}
-                    className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition-colors focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
+                    className="booking-input booking-instructions"
                   />
                 </div>
               </div>
@@ -873,7 +864,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                               selected ? "text-brand-50" : "text-slate-500"
                             }`}
                           >
-                            {PAYMENT_METHOD_LABELS[method]}
+                            {paymentDescription(method, form.fulfillmentMethod)}
                           </span>
                         </button>
                       );
@@ -937,7 +928,9 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                           </button>
                         </div>
                         <p className="mt-2.5 text-xs font-medium text-brand-700">
-                          The rider or shop will confirm your payment.
+                          {isDeliveryFulfillment(form.fulfillmentMethod)
+                            ? "The rider or shop will confirm your payment."
+                            : "The shop will confirm your payment."}
                         </p>
                       </div>
                     </div>
@@ -948,8 +941,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   <div className="flex items-start gap-3 rounded-2xl border border-brand-100 bg-brand-50 px-4 py-3.5">
                     <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-brand-500" />
                     <p className="text-sm leading-relaxed text-brand-800">
-                      Please prepare the exact amount in cash. Pay the delivery rider when your
-                      laundry is returned.
+                      Please prepare the exact amount in cash. {paymentDescription("Cash", form.fulfillmentMethod)}
                     </p>
                   </div>
                 ) : null}
@@ -957,44 +949,48 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
             ) : null}
 
             {step === 4 ? (
-              <div className="space-y-7">
-                <section>
-                  <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-brand-500">
-                    Customer Information
-                  </h2>
-                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+              <div className="booking-receipt">
+                <div className="booking-receipt-heading">
+                  <WashingMachine size={22} strokeWidth={1.7} aria-hidden="true" />
+                  <span>Your laundry, all lined up.</span>
+                </div>
+                <section className="booking-review-section">
+                  <h2><User size={19} strokeWidth={1.7} aria-hidden="true" />Customer Information</h2>
+                  <dl className="booking-review-details">
                     <ReviewRow label="Name" value={form.name.trim()} />
                     <ReviewRow label="Phone" value={form.phone.trim() ? `+63 ${formatPhoneCore(form.phone.trim())}` : "—"} />
                     <ReviewRow label="Address" value={form.address.trim() || "—"} />
-                  </div>
+                  </dl>
                 </section>
 
-                <section>
-                  <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-brand-500">
-                    Laundry Details
-                  </h2>
-                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                <section className="booking-review-section">
+                  <h2><Shirt size={19} strokeWidth={1.7} aria-hidden="true" />Laundry Details</h2>
+                  <dl className="booking-review-details">
                     <ReviewRow label="Service" value={selectedService?.name ?? "—"} />
                     <ReviewRow
                       label="Load Type"
                       value={form.loadType ? LOAD_TYPE_LABELS[form.loadType as (typeof LOAD_TYPES)[number]] : "—"}
                     />
-                    <div className="sm:col-span-2">
-                      <ReviewRow
-                        label="Special Instructions"
-                        value={form.instructions.trim() || "—"}
-                      />
-                    </div>
-                  </div>
+                    <ReviewRow
+                      label="Special Instructions"
+                      value={form.instructions.trim() || "—"}
+                    />
+                  </dl>
                 </section>
 
-                <section>
-                  <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-brand-500">
-                    Pickup
-                  </h2>
-                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                    <ReviewRow label="Method" value={form.fulfillmentMethod || "â€”"} />
-                    <ReviewRow label="Payment Method" value={form.paymentMethod || "â€”"} />
+                <section className="booking-review-section">
+                  <h2><CalendarDays size={19} strokeWidth={1.7} aria-hidden="true" />Pickup &amp; Payment</h2>
+                  <dl className="booking-review-details">
+                    <ReviewRow
+                      label="Method"
+                      value={form.fulfillmentMethod || "—"}
+                      description={FULFILLMENT_METHOD_LABELS[form.fulfillmentMethod as (typeof FULFILLMENT_METHODS)[number]]}
+                    />
+                    <ReviewRow
+                      label="Payment Method"
+                      value={form.paymentMethod || "—"}
+                      description={paymentDescription(form.paymentMethod, form.fulfillmentMethod)}
+                    />
                     <ReviewRow
                       label="Date & Time"
                       value={
@@ -1003,16 +999,16 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                           : "—"
                       }
                     />
-                  </div>
+                  </dl>
                 </section>
 
-                <div className="flex items-center justify-between rounded-2xl bg-brand-50 px-5 py-4 ring-1 ring-brand-100">
-                  <span className="text-sm font-semibold text-slate-700">Estimated Total</span>
-                  <span className="text-2xl font-extrabold text-brand-600">
+                <div className="booking-estimate">
+                  <span>Estimated Total</span>
+                  <strong>
                     {selectedService ? formatCurrency(selectedService.starting_price) : "—"}
-                  </span>
+                  </strong>
                 </div>
-                <p className="-mt-4 text-xs text-slate-500">
+                <p className="booking-price-disclaimer">
                   Final amount may be adjusted after weighing your laundry.
                 </p>
               </div>
@@ -1021,17 +1017,18 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
             {submitError ? (
               <div
                 role="alert"
-                className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
+                className="booking-submit-error"
               >
                 {submitError}
               </div>
             ) : null}
+            </div>
 
-            <div className="mt-9 flex flex-wrap items-center justify-between gap-3">
+            <div className="booking-actions">
               {step === 1 ? (
                 <Link
                   href="/"
-                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-800 sm:flex-none"
+                  className="booking-button booking-button-secondary"
                 >
                   Cancel
                 </Link>
@@ -1040,9 +1037,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   type="button"
                   onPointerDown={blurActiveElement}
                   onClick={backStep}
-                  className="inline-flex touch-manipulation min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-800 sm:flex-none"
+                  className="booking-button booking-button-secondary"
                 >
-                  <ArrowLeft className="h-4 w-4" />
                   Back
                 </button>
               )}
@@ -1053,10 +1049,9 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   type="button"
                   onPointerDown={blurActiveElement}
                   onClick={continueStep}
-                  className="inline-flex touch-manipulation min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-brand-500 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-brand-500/25 transition-colors hover:bg-brand-600 sm:flex-none"
+                  className="booking-button booking-button-primary"
                 >
                   Continue
-                  <ArrowRight className="h-4 w-4" />
                 </button>
               ) : (
                 <button
@@ -1065,7 +1060,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   onPointerDown={blurActiveElement}
                   onClick={submitOrder}
                   disabled={submitDisabled}
-                  className="inline-flex touch-manipulation min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-brand-500 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-brand-500/25 transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-70 sm:flex-none sm:px-7"
+                  aria-busy={submitting}
+                  className="booking-button booking-button-primary booking-submit"
                 >
                   {submitting ? (
                     <>
@@ -1075,13 +1071,13 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   ) : (
                     <>
                       Submit Laundry Request
-                      <ArrowRight className="h-4 w-4" />
                     </>
                   )}
                 </button>
               )}
             </div>
           </div>
+          <p className="booking-bottom-note">A little care for your clothes. A little more time for you.</p>
         </div>
       </main>
       {gcashQrOpen ? (
@@ -1118,11 +1114,14 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
   );
 }
 
-function ReviewRow({ label, value }: { label: string; value: string }) {
+function ReviewRow({ label, value, description }: { label: string; value: string; description?: string }) {
   return (
-    <div>
-      <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</dt>
-      <dd className="mt-1 text-[15px] font-semibold text-slate-800">{value}</dd>
+    <div className="booking-review-row">
+      <dt>{label}</dt>
+      <dd>
+        {value}
+        {description ? <small className="booking-review-description">{description}</small> : null}
+      </dd>
     </div>
   );
 }

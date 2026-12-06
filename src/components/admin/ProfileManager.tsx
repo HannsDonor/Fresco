@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AdminNotice, Pagination, PasswordInput } from "@/components/admin/AdminUI";
+import { formatDateTime } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  CheckCircle2,
   KeyRound,
   LoaderCircle,
   RefreshCw,
@@ -48,6 +49,9 @@ export default function ProfileManager() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [auditLoading, setAuditLoading] = useState(true);
   const [auditError, setAuditError] = useState(false);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditReload, setAuditReload] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +85,7 @@ export default function ProfileManager() {
     let cancelled = false;
     async function fetchAuditLogs() {
       try {
-        const response = await fetch("/api/admin/audit-logs?limit=50");
+        const response = await fetch(`/api/admin/audit-logs?limit=10&offset=${(auditPage - 1) * 10}`);
         const json = await response.json().catch(() => null);
         if (cancelled) return;
         if (!response.ok || !json?.success) {
@@ -89,6 +93,8 @@ export default function ProfileManager() {
           return;
         }
         setAuditLogs(json.logs ?? []);
+        setAuditTotal(json.total ?? json.logs?.length ?? 0);
+        setAuditError(false);
       } catch {
         if (!cancelled) setAuditError(true);
       } finally {
@@ -99,7 +105,7 @@ export default function ProfileManager() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [auditPage, auditReload]);
 
   useEffect(() => {
     if (!banner) return;
@@ -108,6 +114,7 @@ export default function ProfileManager() {
   }, [banner]);
 
   async function handleSave() {
+    if (saving) return;
     const trimmedName = name.trim();
     const trimmedUsername = username.trim();
     if (!trimmedName) {
@@ -145,6 +152,7 @@ export default function ProfileManager() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setAuditReload(key => key + 1);
       router.refresh();
     } catch {
       setBanner({ type: "error", text: "Unable to reach the server. Please try again." });
@@ -154,7 +162,7 @@ export default function ProfileManager() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="admin-portal admin-profile space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
           Profile Settings
@@ -165,23 +173,7 @@ export default function ProfileManager() {
         </p>
       </div>
 
-      {banner ? (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium ${
-            banner.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-red-200 bg-red-50 text-red-600"
-          }`}
-        >
-          {banner.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-          )}
-          {banner.text}
-        </div>
-      ) : null}
+      {banner && <AdminNotice type={banner.type}>{banner.text}</AdminNotice>}
 
       {loading ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl bg-white px-6 py-16 text-center ring-1 ring-brand-100">
@@ -273,9 +265,9 @@ export default function ProfileManager() {
                 >
                   Current Password
                 </label>
-                <input
+                <PasswordInput
                   id="profile-current-password"
-                  type="password"
+                  autoComplete="current-password"
                   value={currentPassword}
                   onChange={(event) => setCurrentPassword(event.target.value)}
                   className={inputClasses}
@@ -289,9 +281,9 @@ export default function ProfileManager() {
                 >
                   New Password
                 </label>
-                <input
+                <PasswordInput
                   id="profile-new-password"
-                  type="password"
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
                   className={inputClasses}
@@ -305,9 +297,9 @@ export default function ProfileManager() {
                 >
                   Confirm New Password
                 </label>
-                <input
+                <PasswordInput
                   id="profile-confirm-password"
-                  type="password"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   className={inputClasses}
@@ -321,7 +313,7 @@ export default function ProfileManager() {
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {saving ? (
                 <>
@@ -349,7 +341,7 @@ export default function ProfileManager() {
                 </p>
               </div>
               <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-                {auditLogs.length} records
+                {auditTotal} records
               </span>
             </div>
 
@@ -362,8 +354,8 @@ export default function ProfileManager() {
             ) : auditLogs.length === 0 ? (
               <p className="mt-6 text-sm text-slate-500">No administrative changes recorded yet.</p>
             ) : (
-              <div className="mt-5 max-h-[28rem] overflow-auto rounded-xl border border-slate-100">
-                <table className="w-full min-w-[680px] text-left text-sm">
+              <><div className="admin-audit-table admin-table-scroll mt-5 rounded-xl border border-slate-100" role="region" aria-label="Audit log table" tabIndex={0}>
+                <table className="admin-table">
                   <thead className="sticky top-0 z-10 border-b border-slate-100 bg-white text-xs uppercase tracking-wide text-slate-400">
                     <tr>
                       <th className="px-3 py-3 font-semibold">Date</th>
@@ -375,18 +367,19 @@ export default function ProfileManager() {
                   <tbody className="divide-y divide-slate-100">
                     {auditLogs.map((log) => (
                       <tr key={log.audit_id} className="text-slate-600">
-                        <td className="whitespace-nowrap px-3 py-3">
-                          {new Date(log.created_at).toLocaleString()}
+                        <td className="px-3 py-3">
+                          {formatDateTime(log.created_at)}
                         </td>
                         <td className="px-3 py-3">{log.admin_name} ({log.admin_username})</td>
-                        <td className="px-3 py-3 font-semibold text-slate-800">{log.action}</td>
+                        <td className="px-3 py-3 font-semibold text-slate-800">{log.action.replaceAll("_", " ")}</td>
                         <td className="px-3 py-3">{log.order_reference ?? "-"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div><ol className="admin-audit-mobile" aria-label="Audit log list" tabIndex={0}>{auditLogs.map(log => <li key={log.audit_id}><div><strong>{log.action.replaceAll("_", " ")}</strong><time>{formatDateTime(log.created_at)}</time></div><p>{log.admin_name} <small>({log.admin_username})</small></p>{log.order_reference && <span>{log.order_reference}</span>}</li>)}</ol></>
             )}
+            {!auditLoading && !auditError && <Pagination page={auditPage} pages={Math.max(1, Math.ceil(auditTotal / 10))} total={auditTotal} size={10} onPage={page => { setAuditLoading(true); setAuditError(false); setAuditPage(page); }} />}
           </section>
         </div>
       )}

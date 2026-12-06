@@ -1,0 +1,134 @@
+/* Only the confirmation and individual order-tracking interfaces. */
+.order-page { --order-accent: #087eae; --order-soft: #edf8ff; }
+.order-page .order-confirmation-shell { max-width: 800px; margin-inline: auto; }
+.order-page .order-tracking-shell { max-width: 1100px; margin-inline: auto; }
+.order-page .order-paper { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--booking-line); border-radius: 12px; background: #fff; box-shadow: 0 8px 28px #173d5606; }
+.order-page .order-paper.booking-panel:not(.booking-pickup-panel) { padding: 0; }
+.order-page .order-submission-heading { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: start; gap: 20px; padding: 28px 32px 24px; border-bottom: 1px solid #e5eef3; }
+.order-page .order-submission-heading h1 { margin-top: 5px; font-size: 1.875rem; font-weight: 600; line-height: 1.35; letter-spacing: -.025em; }
+.order-page .order-submission-heading p { margin-top: 8px; font-size: .9375rem; color: var(--booking-muted); }
+.order-page .order-success-mark { position: relative; width: 62px; height: 62px; margin: 4px 0 0; animation: order-success-in 300ms ease both; }
+.order-page .order-success-mark::after { content: ""; position: absolute; inset: -1px; border: 1px solid #78bddb; border-radius: 50%; animation: order-success-ring 450ms ease-out 100ms both; pointer-events: none; }
+.order-page .order-success-mark .booking-check path, .order-page .order-success-mark .booking-check polyline { animation-delay: 90ms; }
+.order-page .booking-confirmation-details { padding: 0; border: 0; }
+.order-page .booking-confirmation-details > .order-receipt { display: block; padding: 24px 32px; font-size: inherit; }
+.order-page .order-receipt { padding: 26px; }
+.order-page .order-receipt-title { display: flex; align-items: center; gap: 9px; color: var(--booking-blue); }
+.order-page .order-receipt-title h2 { font-size: 1rem; font-weight: 600; }
+.order-page .order-reference-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding-bottom: 20px; border-bottom: 1px dashed #bfd9e8; }
+.order-page .order-reference-strip > div { min-width: 0; }
+.order-page .order-reference-strip > div > span { display: block; color: var(--booking-muted); font-size: .8125rem; }
+.order-page .order-reference-strip strong { display: block; margin-top: 3px; color: var(--booking-ink); font-size: 1.5rem; line-height: 1.4; font-weight: 600; letter-spacing: .025em; overflow-wrap: anywhere; }
+.order-page .order-status-badge { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; max-width: 100%; padding: 6px 11px; border: 1px solid #d1e8f4; border-radius: 8px; background: #edf8ff; color: #076a95; font-size: .8125rem; font-weight: 500; }
+.order-page .order-status-badge svg { flex-shrink: 0; }
+.order-page [data-tone="success"] { --order-accent: #23776b; --order-soft: #ebf7f3; }
+.order-page [data-tone="danger"] { --order-accent: #ad4a52; --order-soft: #fff2f3; }
+.order-page .order-status-badge[data-tone="success"] { color: #23776b; background: #ebf7f3; border-color: #cde7df; }
+.order-page .order-status-badge[data-tone="danger"] { color: #ad4a52; background: #fff2f3; border-color: #efcfd3; }
+.order-page .order-receipt-section { padding-top: 20px; }
+.order-page .order-receipt-section + .order-receipt-section { margin-top: 20px; border-top: 1px solid #e5eef3; }
+.order-page .order-receipt-section h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 13px; color: var(--booking-ink); font-size: .9375rem; font-weight: 600; }
+.order-page .order-receipt-section h3 svg { flex-shrink: 0; color: var(--booking-blue); }
+.order-page .order-receipt-section dl { display: grid; gap: 11px; }
+.order-page .order-receipt-row { display: grid; grid-template-columns: minmax(90px, .55fr) minmax(0, 1fr); align-items: start; gap: 18px; font-size: .875rem; }
+.order-page .order-receipt-row dt { color: var(--booking-muted); font-weight: 400; }
+.order-page .order-receipt-row dd { margin: 0; text-align: right; color: var(--booking-ink); font-weight: 500; overflow-wrap: anywhere; white-space: pre-wrap; }
+.order-page .order-receipt-row small { display: block; margin-top: 3px; font-size: .8125rem; font-weight: 400; color: var(--booking-muted); line-height: 1.6; }
+.order-page .order-amount-block { margin-top: 22px; padding-top: 18px; border-top: 1px dashed #bfd9e8; }
+.order-page .order-amount-block > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 17px; border-radius: 8px; background: #edf8ff; font-size: .9375rem; font-weight: 500; }
+.order-page .order-amount-block strong { color: var(--booking-blue); font-size: 1.625rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.order-page .order-amount-block > p { margin-top: 9px; color: var(--booking-muted); font-size: .8125rem; line-height: 1.6; }
+.order-page .order-tracking-slip { position: relative; padding: 24px 32px; border-top: 1px dashed #b4d4e5; background: #f0f9ff; text-align: center; }
+.order-page .order-tracking-slip::before, .order-page .order-tracking-slip::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border: 1px solid var(--booking-line); border-radius: 50%; background: #f5fbff; }
+.order-page .order-tracking-slip::before { left: -11px; }
+.order-page .order-tracking-slip::after { right: -11px; }
+.order-page .order-tracking-intro h2 { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.125rem; font-weight: 600; }
+.order-page .order-tracking-intro h2 svg { color: var(--booking-blue); }
+.order-page .order-tracking-intro > p { max-width: 450px; margin: 7px auto 0; color: var(--booking-muted); font-size: .875rem; }
+.order-page .order-tracking-code { display: table; max-width: 100%; margin: 18px auto; padding: 11px 22px; border: 1px dashed #bddaea; border-radius: 8px; background: #fff; color: var(--booking-blue); font-size: 1.25rem; font-weight: 600; letter-spacing: .07em; overflow-wrap: anywhere; }
+.order-page .order-confirmation-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.order-page .order-copy-feedback { display: inline-flex; align-items: center; justify-content: center; gap: 9px; animation: order-status-in 200ms ease both; }
+.order-page .order-account-note { margin-top: 13px; color: var(--booking-muted); font-size: .8125rem; }
+.order-page .order-tracking-heading { display: flex; justify-content: space-between; align-items: start; gap: 32px; padding: 2px 0 27px; border-bottom: 1px solid #dce9f0; }
+.order-page .order-current-status { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: start; gap: 17px; max-width: 640px; min-width: 0; }
+.order-page .order-current-marker { display: grid; place-items: center; width: 58px; height: 58px; margin-top: 5px; border: 1px solid #d3e6ef; border-radius: 12px; background: var(--order-soft); color: var(--order-accent); }
+.order-page .order-current-status h1 { margin-top: 3px; font-size: 2.125rem; line-height: 1.3; font-weight: 600; letter-spacing: -.025em; color: var(--order-accent); overflow-wrap: anywhere; }
+.order-page .order-current-status p { margin-top: 9px; max-width: 460px; color: var(--booking-muted); font-size: .9375rem; }
+.order-page .order-tracking-identifiers { display: grid; gap: 13px; max-width: 280px; min-width: 170px; padding-top: 5px; text-align: right; }
+.order-page .order-tracking-identifiers dt { font-size: .8125rem; color: var(--booking-muted); }
+.order-page .order-tracking-identifiers dd { margin: 2px 0 0; color: #30566c; font-size: .9375rem; font-weight: 600; letter-spacing: .025em; overflow-wrap: anywhere; }
+.order-page .order-tracking-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 38px; margin-top: 28px; }
+.order-page .order-progress-panel { min-width: 0; padding: 2px 0 0; }
+.order-page .order-section-heading h2 { font-size: 1.125rem; font-weight: 600; }
+.order-page .order-section-heading p { margin-top: 4px; color: var(--booking-muted); font-size: .875rem; }
+.order-page .order-timeline { margin-top: 26px; }
+.order-page .order-timeline > li { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 17px; min-height: 100px; padding-bottom: 25px; }
+.order-page .order-timeline > li:last-child { min-height: 48px; padding-bottom: 0; }
+.order-page .order-stage-marker { position: relative; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #dae6ed; border-radius: 50%; background: #fff; color: #8499a7; transition: color 250ms, border-color 250ms, background 250ms; }
+.order-page [data-state="complete"] > .order-stage-marker { color: #087eae; background: #e8f5fc; border-color: #b8dbea; }
+.order-page [data-state="current"] > .order-stage-marker { background: #087eae; border-color: #087eae; color: #fff; }
+.order-page .order-timeline > li:last-child[data-state="current"] > .order-stage-marker { background: #23776b; border-color: #23776b; }
+.order-page .order-stage-marker[data-pulse="true"]::after { content: ""; position: absolute; inset: -5px; border: 1px solid #087eae; border-radius: 50%; animation: order-stage-pulse 2.4s ease-out infinite; pointer-events: none; }
+.order-page .order-stage-line { position: absolute; left: 23px; top: 48px; bottom: 0; width: 2px; overflow: hidden; background: #dce9f0; }
+.order-page .order-stage-line > span { display: block; height: 100%; background: #68b3d3; transform: scaleY(0); transform-origin: top; transition: transform 300ms ease; }
+.order-page .order-stage-line > span[data-filled="true"] { transform: scaleY(1); animation: order-line-grow 300ms ease both; }
+.order-page .order-stage-copy { min-width: 0; padding-top: 10px; }
+.order-page .order-stage-copy h3 { color: #687f8e; font-size: .9375rem; font-weight: 500; transition: color 250ms; }
+.order-page [data-state="complete"] > .order-stage-copy h3 { color: #2b4b5e; }
+.order-page [data-state="current"] > .order-stage-copy h3 { color: #087eae; font-weight: 600; }
+.order-page .order-stage-copy p { margin-top: 5px; color: var(--booking-muted); font-size: .875rem; line-height: 1.75; overflow-wrap: anywhere; }
+.order-page .order-stage-copy time { display: block; margin-top: 7px; color: #708694; font-size: .8125rem; }
+.order-page .order-page-note { margin-top: 25px; color: var(--booking-muted); font-size: .8125rem; text-align: center; }
+.order-page .order-stopped-note { margin-top: 22px; padding-top: 17px; border-top: 1px solid #e5d9dc; color: #ad4a52; font-size: .875rem; }
+.order-page .order-stopped-note strong { font-weight: 600; }
+.order-page .order-stopped-note p { margin-top: 5px; overflow-wrap: anywhere; }
+.order-page .order-stopped-note time { display: block; margin-top: 7px; color: var(--booking-muted); font-size: .8125rem; }
+.order-page .order-tracking-shell > .booking-empty-state { max-width: 680px; margin-inline: auto; }
+.order-page .order-enter { animation: order-enter 280ms ease both; }
+.order-page .order-status-change { animation: order-status-in 220ms ease both; }
+@keyframes order-enter { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes order-status-in { from { opacity: 0; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
+@keyframes order-success-in { from { opacity: 0; scale: .94; } to { opacity: 1; scale: 1; } }
+@keyframes order-success-ring { from { opacity: .5; scale: .95; } to { opacity: 0; scale: 1.45; } }
+@keyframes order-line-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes order-stage-pulse { 0%, 100% { opacity: 0; scale: 1; } 25% { opacity: .25; } 75% { opacity: 0; scale: 1.12; } }
+@media (max-width: 900px) {
+  .order-page .order-tracking-layout { gap: 25px; }
+  .order-page .order-summary-paper .order-receipt { padding: 22px; }
+  .order-page .order-receipt-row { gap: 12px; }
+  .order-page .order-tracking-heading { gap: 24px; }
+}
+@media (max-width: 767px) {
+  .order-page .order-tracking-layout { grid-template-columns: 1fr; gap: 30px; margin-top: 24px; }
+  .order-page .order-tracking-heading { flex-direction: column; gap: 20px; }
+  .order-page .order-tracking-identifiers { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; width: 100%; max-width: none; min-width: 0; padding-top: 0; text-align: left; }
+  .order-page .order-current-status { max-width: none; }
+  .order-page .order-timeline > li { min-height: 95px; }
+  .order-page .order-progress-panel { padding-inline: 4px; }
+}
+@media (max-width: 639px) {
+  .order-page .order-submission-heading { grid-template-columns: 1fr; gap: 16px; padding: 24px 22px 22px; }
+  .order-page .order-submission-heading h1 { font-size: 1.625rem; }
+  .order-page .order-submission-heading p { font-size: .875rem; }
+  .order-page .order-success-mark { width: 52px; height: 52px; margin-top: 0; }
+  .order-page .booking-confirmation-details > .order-receipt { padding: 22px; }
+  .order-page .order-reference-strip strong { font-size: 1.25rem; }
+  .order-page .order-receipt-row { grid-template-columns: 94px minmax(0, 1fr); gap: 12px; }
+  .order-page .order-tracking-slip { padding: 24px 22px; }
+  .order-page .order-confirmation-actions { flex-direction: column; }
+  .order-page .order-confirmation-actions .booking-button { width: 100%; }
+  .order-page .order-current-status { grid-template-columns: 48px minmax(0, 1fr); gap: 13px; }
+  .order-page .order-current-marker { width: 48px; height: 48px; margin-top: 3px; border-radius: 10px; }
+  .order-page .order-current-status h1 { font-size: 1.875rem; }
+  .order-page .order-current-status p { font-size: .875rem; }
+  .order-page .order-tracking-identifiers dd { font-size: .875rem; }
+  .order-page .order-amount-block > div { padding-inline: 14px; }
+  .order-page .order-amount-block strong { font-size: 1.5rem; }
+}
+@media (max-width: 359px) {
+  .order-page .order-submission-heading, .order-page .order-tracking-slip, .order-page .booking-confirmation-details > .order-receipt, .order-page .order-summary-paper .order-receipt { padding-inline: 18px; }
+  .order-page .order-receipt-row { grid-template-columns: 82px minmax(0, 1fr); gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-page *, .order-page *::before, .order-page *::after { animation: none !important; transition: none !important; }
+}

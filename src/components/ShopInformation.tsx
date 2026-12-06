@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Clock, Phone, Mail, MapPin, Navigation, RefreshCw } from "lucide-react";
 import { reportLandingLoad, subscribeLandingRetry } from "@/lib/landingData";
+import LandingReveal from "./LandingReveal";
+import { LaundryShopArt } from "./LaundryIllustrations";
 
 interface ShopInfo {
   shop_name: string;
@@ -34,8 +36,8 @@ function operatingHours(info: ShopInfo): [string, string][] {
   if (allSame) {
     return [
       ["Monday – Friday", first],
-      ["Saturday", info.saturday_hours ?? "Closed"],
-      ["Sunday", info.sunday_hours ?? "Closed"],
+      ["Saturday", info.saturday_hours ?? "Please call for hours"],
+      ["Sunday", info.sunday_hours ?? "Please call for hours"],
     ];
   }
 
@@ -45,14 +47,14 @@ function operatingHours(info: ShopInfo): [string, string][] {
     ["Wednesday", info.wednesday_hours ?? "Closed"],
     ["Thursday", info.thursday_hours ?? "Closed"],
     ["Friday", info.friday_hours ?? "Closed"],
-    ["Saturday", info.saturday_hours ?? "Closed"],
-    ["Sunday", info.sunday_hours ?? "Closed"],
+    ["Saturday", info.saturday_hours ?? "Please call for hours"],
+    ["Sunday", info.sunday_hours ?? "Please call for hours"],
   ];
 }
 
 function CardSkeleton() {
   return (
-    <div className="rounded-3xl bg-brand-50/70 p-7 ring-1 ring-brand-100">
+    <div className="landing-info-card" aria-hidden="true">
       <div className="flex items-center gap-3">
         <div className="h-10 w-10 animate-pulse rounded-xl bg-brand-100" />
         <div className="h-5 w-32 animate-pulse rounded-md bg-brand-100" />
@@ -65,11 +67,6 @@ function CardSkeleton() {
     </div>
   );
 }
-
-const mapGridStyle = {
-  backgroundImage:
-    "repeating-linear-gradient(0deg, rgba(13,95,138,0.10) 0 1px, transparent 1px 26px), repeating-linear-gradient(90deg, rgba(13,95,138,0.10) 0 1px, transparent 1px 26px)",
-};
 
 export default function ShopInformation() {
   const [info, setInfo] = useState<ShopInfo | null>(null);
@@ -121,148 +118,82 @@ export default function ShopInformation() {
   }
 
   return (
-    <section id="contact" className="bg-white py-20 lg:py-28">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.25em] text-brand-500">
-            Find Us
-          </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-            Shop Information
-          </h2>
-        </div>
+    <section id="contact" className="landing-section landing-shop" aria-labelledby="shop-title" aria-busy={loading}>
+      <div className="landing-container">
+        <LandingReveal className="landing-section-heading">
+          <span className="landing-eyebrow">Your neighborhood laundry, with a little extra care</span>
+          <h2 id="shop-title">Shop Information</h2>
+          <p>Plan your laundry around your day. We’ll take care of the rest.</p>
+        </LandingReveal>
 
         {loading ? (
-          <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="landing-shop-grid">
             <CardSkeleton />
             <CardSkeleton />
             <CardSkeleton />
           </div>
         ) : error || !info ? (
-          <div className="mt-14 rounded-3xl bg-brand-50/70 px-6 py-16 text-center ring-1 ring-brand-100">
-            <p className="text-base font-medium text-slate-600">
-              Unable to load shop information.
-            </p>
-            <button
-              type="button"
-              onClick={retry}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Try Again
+          <div className="landing-empty-state" role="status">
+            <p>Unable to load shop information.</p>
+            <button type="button" onClick={retry} className="landing-button landing-button-primary mt-5">
+              <RefreshCw size={16} />Try Again
             </button>
           </div>
         ) : (
-          <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-3xl bg-brand-50/70 p-7 shadow-sm ring-1 ring-brand-100">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-500 shadow-sm ring-1 ring-brand-100">
-                  <Clock className="h-5 w-5" />
-                </span>
-                <h3 className="text-lg font-bold text-slate-900">
-                  Operating Hours
-                </h3>
-              </div>
-              <dl className="mt-6 space-y-3">
-                {operatingHours(info).map(([label, hours]) => (
-                  <div
-                    key={label}
-                    className="flex items-baseline justify-between gap-4 border-b border-brand-100 pb-3 last:border-b-0 last:pb-0"
-                  >
-                    <dt className="shrink-0 text-sm font-medium text-slate-600">
-                      {label}
-                    </dt>
-                    <dd className="text-right text-sm font-semibold text-slate-900">
-                      {hours}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            <div className="rounded-3xl bg-brand-50/70 p-7 shadow-sm ring-1 ring-brand-100">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-500 shadow-sm ring-1 ring-brand-100">
-                  <Phone className="h-5 w-5" />
-                </span>
-                <h3 className="text-lg font-bold text-slate-900">Contact Us</h3>
-              </div>
-              <ul className="mt-6 space-y-5">
-                <li className="flex items-start gap-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-500 ring-1 ring-brand-100">
-                    <Phone className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      Phone
-                    </span>
-                    <a
-                      href={`tel:${info.phone ?? ""}`}
-                      className="mt-0.5 block text-sm font-semibold text-slate-900 transition-colors hover:text-brand-600"
-                    >
-                      {info.phone}
+          <div className="landing-shop-layout">
+            <LandingReveal className="landing-shop-visit">
+              <figure>
+                <div className="landing-shop-art"><LaundryShopArt /></div>
+                <figcaption>
+                  <span className="landing-eyebrow">A fresh start, close to home</span>
+                  <h3>{info.shop_name}</h3>
+                  <p className="landing-location-address"><MapPin size={18} strokeWidth={1.7} aria-hidden="true" />{info.address}</p>
+                  {info.address && (
+                    <a className="landing-directions" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.address)}`} target="_blank" rel="noopener noreferrer">
+                      <Navigation size={16} strokeWidth={1.7} aria-hidden="true" />Get directions
                     </a>
-                  </div>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-500 ring-1 ring-brand-100">
-                    <Mail className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      Email
-                    </span>
-                    <a
-                      href={`mailto:${info.email ?? ""}`}
-                      className="mt-0.5 block text-sm font-semibold break-all text-slate-900 transition-colors hover:text-brand-600"
-                    >
-                      {info.email}
-                    </a>
-                  </div>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-500 ring-1 ring-brand-100">
-                    <MapPin className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      Address
-                    </span>
-                    <span className="mt-0.5 block text-sm font-semibold text-slate-900">
-                      {info.address}
-                    </span>
-                  </div>
-                </li>
-              </ul>
-            </div>
+                  )}
+                </figcaption>
+              </figure>
+            </LandingReveal>
 
-            <div className="rounded-3xl bg-brand-50/70 p-7 shadow-sm ring-1 ring-brand-100">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-500 shadow-sm ring-1 ring-brand-100">
-                  <Navigation className="h-5 w-5" />
-                </span>
-                <h3 className="text-lg font-bold text-slate-900">Location</h3>
+            <LandingReveal className="landing-shop-details" delay={100}>
+              <div className="landing-hours">
+                <div className="landing-info-heading">
+                  <Clock size={23} strokeWidth={1.7} aria-hidden="true" />
+                  <h3>Operating Hours</h3>
+                </div>
+                <dl>
+                  {operatingHours(info).map(([label, hours]) => (
+                    <div key={label} className={`landing-hours-row${label === "Saturday" || label === "Sunday" ? " is-weekend" : ""}`}>
+                      <dt>{label}</dt>
+                      <dd>{hours}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <div
-                className="relative mt-6 h-44 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-100 to-brand-50 ring-1 ring-brand-100"
-                style={mapGridStyle}
-              >
-                <span className="absolute left-[58%] top-[30%] h-2 w-2 rounded-full bg-brand-300" />
-                <span className="absolute left-[20%] bottom-[38%] h-2 w-2 rounded-full bg-brand-300" />
-                <span
-                  className="absolute left-[58%] top-[30%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-300/40"
-                  style={{ height: 52, width: 52 }}
-                />
-                <span className="absolute inset-0 flex items-center justify-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg">
-                    <MapPin className="h-6 w-6" strokeWidth={2.5} />
-                  </span>
-                </span>
+
+              <div className="landing-shop-contact">
+                <h3>Let’s talk laundry.</h3>
+                <p>A question about your order? We’re happy to help.</p>
+                <ul className="landing-contact-list">
+                  <li>
+                    <span><Phone size={20} strokeWidth={1.7} aria-hidden="true" /></span>
+                    <div>
+                      <span className="landing-contact-label">Give us a call</span>
+                      <a href={`tel:${info.phone ?? ""}`} className="landing-contact-value">{info.phone}</a>
+                    </div>
+                  </li>
+                  <li>
+                    <span><Mail size={20} strokeWidth={1.7} aria-hidden="true" /></span>
+                    <div>
+                      <span className="landing-contact-label">Send a message</span>
+                      <a href={`mailto:${info.email ?? ""}`} className="landing-contact-value">{info.email}</a>
+                    </div>
+                  </li>
+                </ul>
               </div>
-              <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                {info.address}
-              </p>
-            </div>
+            </LandingReveal>
           </div>
         )}
       </div>

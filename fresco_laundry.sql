@@ -255,7 +255,7 @@ CREATE TABLE `shop_information` (
 --
 
 INSERT INTO `shop_information` (`shop_id`, `shop_name`, `phone`, `email`, `address`, `monday_open`, `monday_close`, `tuesday_open`, `tuesday_close`, `wednesday_open`, `wednesday_close`, `thursday_open`, `thursday_close`, `friday_open`, `friday_close`, `saturday_open`, `saturday_close`, `sunday_open`, `sunday_close`, `created_at`, `updated_at`) VALUES
-(1, 'FRESCO', '(02) 8123-4567', 'hello@fresco.ph', '123 Katipunan Ave., Quezon City', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '08:00:00', '18:00:00', '09:00:00', '15:00:00', '2026-09-14 05:55:15', '2026-09-15 05:18:51');
+(1, 'FRESCO', '(02) 8123-4567', 'hello@fresco.ph', 'Nasugbu, Batangas', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '07:00:00', '19:00:00', '08:00:00', '18:00:00', '09:00:00', '15:00:00', '2026-09-14 05:55:15', '2026-09-15 05:18:51');
 
 --
 -- Indexes for dumped tables

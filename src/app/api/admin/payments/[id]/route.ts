@@ -46,7 +46,7 @@ export async function PATCH(
 
   try {
     const [paymentRows] = await pool.query<RowDataPacket[]>(
-      `SELECT p.payment_id, o.order_reference
+      `SELECT p.payment_id, p.amount, p.payment_status, o.order_reference
        FROM payments p
        JOIN laundry_orders o ON o.order_id = p.order_id
        WHERE p.payment_id = ?
@@ -59,6 +59,17 @@ export async function PATCH(
         { success: false, error: "Payment not found." },
         { status: 404 }
       );
+    }
+
+    if (payment_status === "Paid" && (!Number.isFinite(Number(payment.amount)) || Number(payment.amount) <= 0)) {
+      return NextResponse.json(
+        { success: false, error: "Set a positive payment amount in the order details before marking it Paid." },
+        { status: 400 }
+      );
+    }
+    // Repeated confirmation must not rewrite the original collection date.
+    if (payment_status === "Paid" && payment.payment_status === "Paid") {
+      return NextResponse.json({ success: true, payment_id: paymentId });
     }
 
     const [updateResult] = await pool.execute<ResultSetHeader>(

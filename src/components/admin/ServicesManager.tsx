@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
-  CheckCircle2,
   Pencil,
   Plus,
   RefreshCw,
@@ -13,6 +12,7 @@ import {
 import type { AdminServiceRow } from "@/lib/types";
 import { formatDate, formatPrice } from "@/lib/format";
 import { ServiceIconGlyph } from "@/components/admin/ServiceIconGlyph";
+import { AdminNotice, ConfirmDialog } from "@/components/admin/AdminUI";
 import ServiceFormModal from "@/components/admin/ServiceFormModal";
 
 interface Banner {
@@ -43,6 +43,7 @@ export default function ServicesManager() {
   const [modal, setModal] = useState<ModalState>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deactivate, setDeactivate] = useState<AdminServiceRow | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
 
@@ -90,6 +91,7 @@ export default function ServicesManager() {
   }, []);
 
   async function toggleActive(service: AdminServiceRow) {
+    if (togglingId !== null) return;
     const next = service.is_active === 1 ? false : true;
     setTogglingId(service.service_id);
     setBanner(null);
@@ -104,6 +106,7 @@ export default function ServicesManager() {
         setBanner({ type: "error", text: json?.error ?? "Failed to update service." });
         return;
       }
+      setDeactivate(null);
       setServices((prev) =>
         prev.map((item) =>
           item.service_id === service.service_id ? { ...item, is_active: next ? 1 : 0 } : item
@@ -121,6 +124,7 @@ export default function ServicesManager() {
   }
 
   async function deleteService(service: AdminServiceRow) {
+    if (deletingId !== null) return;
     setDeletingId(service.service_id);
     setBanner(null);
     try {
@@ -144,7 +148,7 @@ export default function ServicesManager() {
   }
 
   return (
-    <div data-cy="services-manager" data-ready={!loading && !error} className="space-y-6">
+    <div data-cy="services-manager" data-ready={!loading && !error} className="admin-portal admin-services space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -168,23 +172,7 @@ export default function ServicesManager() {
         </button>
       </div>
 
-      {banner ? (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium ${
-            banner.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-red-200 bg-red-50 text-red-600"
-          }`}
-        >
-          {banner.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-          )}
-          {banner.text}
-        </div>
-      ) : null}
+      {banner && <AdminNotice type={banner.type}>{banner.text}</AdminNotice>}
 
       {loading ? (
         <div className="rounded-2xl bg-white p-6 ring-1 ring-brand-100">
@@ -238,8 +226,8 @@ export default function ServicesManager() {
               {services.length === 1 ? "service" : "services"}
             </p>
           </div>
-          <div className="hidden max-h-[70vh] overflow-auto md:block">
-            <table className="w-full min-w-[980px] text-left">
+          <div className="admin-table-scroll admin-desktop-table" role="region" aria-label="Services table" tabIndex={0}>
+            <table className="admin-table admin-services-table">
               <thead>
                 <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-400">
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Service</th>
@@ -263,9 +251,7 @@ export default function ServicesManager() {
                       </div>
                     </td>
                     <td className="max-w-[300px] px-5 py-3.5">
-                      <p className="truncate text-slate-500" title={service.description ?? ""}>
-                        {service.description ?? "—"}
-                      </p>
+                      <ServiceDescription text={service.description} />
                     </td>
                     <td className="px-5 py-3.5 font-bold text-slate-800">
                       {formatPrice(service.starting_price)}
@@ -285,7 +271,7 @@ export default function ServicesManager() {
                           aria-checked={service.is_active === 1}
                           aria-label={`Toggle ${service.name} active`}
                           disabled={togglingId === service.service_id}
-                          onClick={() => toggleActive(service)}
+                          onClick={() => service.is_active === 1 ? setDeactivate(service) : toggleActive(service)}
                           className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
                             service.is_active === 1 ? "bg-brand-500" : "bg-slate-200"
                           }`}
@@ -300,32 +286,7 @@ export default function ServicesManager() {
                     </td>
                     <td className="px-5 py-3.5 text-slate-500">{formatDate(service.created_at)}</td>
                     <td className="px-5 py-3.5 text-right">
-                      {confirmDeleteId === service.service_id ? (
-                        <div className="flex items-center justify-end gap-2">
-                          <span className="text-xs font-semibold text-red-600">Delete?</span>
-                          <button
-                            type="button"
-                            disabled={deletingId !== null}
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingId !== null}
-                            onClick={() => deleteService(service)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-red-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-600 disabled:opacity-60"
-                          >
-                            {deletingId === service.service_id ? (
-                              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
-                            Delete
-                          </button>
-                        </div>
-                      ) : (
+                      {(
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
@@ -355,7 +316,7 @@ export default function ServicesManager() {
             </table>
           </div>
 
-          <div className="space-y-3 p-4 md:hidden">
+          <div className="admin-table-mobile space-y-3 p-4" role="region" aria-label="Services list" tabIndex={0}>
             {services.map((service) => (
               <div
                 key={service.service_id}
@@ -376,7 +337,7 @@ export default function ServicesManager() {
                           aria-checked={service.is_active === 1}
                           aria-label={`Toggle ${service.name} active`}
                           disabled={togglingId === service.service_id}
-                          onClick={() => toggleActive(service)}
+                          onClick={() => service.is_active === 1 ? setDeactivate(service) : toggleActive(service)}
                           className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
                             service.is_active === 1 ? "bg-brand-500" : "bg-slate-200"
                           }`}
@@ -395,9 +356,7 @@ export default function ServicesManager() {
                   </span>
                 </div>
 
-                <p className="mt-3 line-clamp-2 text-sm text-slate-500">
-                  {service.description ?? "—"}
-                </p>
+                <ServiceDescription text={service.description} />
 
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
@@ -408,32 +367,7 @@ export default function ServicesManager() {
                 </div>
 
                 <div className="mt-3 flex items-center justify-end gap-2">
-                  {confirmDeleteId === service.service_id ? (
-                    <>
-                      <span className="text-xs font-semibold text-red-600">Delete service?</span>
-                      <button
-                        type="button"
-                        disabled={deletingId !== null}
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingId !== null}
-                        onClick={() => deleteService(service)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-red-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-600 disabled:opacity-60"
-                      >
-                        {deletingId === service.service_id ? (
-                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                        Delete
-                      </button>
-                    </>
-                  ) : (
+                  {(
                     <>
                       <button
                         type="button"
@@ -463,6 +397,8 @@ export default function ServicesManager() {
         </div>
       )}
 
+      {deactivate && <ConfirmDialog title="Deactivate service?" confirmLabel="Deactivate" busy={togglingId !== null} onClose={() => setDeactivate(null)} onConfirm={() => toggleActive(deactivate)}>Hide {deactivate.name} from new bookings? Existing orders and prices are retained.{banner?.type === "error" && <AdminNotice type="error">{banner.text}</AdminNotice>}</ConfirmDialog>}
+      {confirmDeleteId !== null && <ConfirmDialog title="Delete service?" confirmLabel="Delete service" danger busy={deletingId !== null} onClose={() => setConfirmDeleteId(null)} onConfirm={() => { const service = services.find(item => item.service_id === confirmDeleteId); if (service) deleteService(service); }}>Delete this service? Services linked to existing orders cannot be deleted.{banner?.type === "error" && <AdminNotice type="error">{banner.text}</AdminNotice>}</ConfirmDialog>}
       {modal ? (
         <ServiceFormModal
           service={modal.mode === "edit" ? modal.service : null}
@@ -473,3 +409,5 @@ export default function ServicesManager() {
     </div>
   );
 }
+
+function ServiceDescription({ text }: { text: string | null }) { return text ? <details className="admin-service-description"><summary><span>{text}</span><small>View full description</small></summary><p>{text}</p></details> : <span className="text-slate-400">No description</span>; }

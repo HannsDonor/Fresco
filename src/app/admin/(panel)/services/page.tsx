@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ServicesManager from "@/components/admin/ServicesManager";
 
 export const metadata: Metadata = {
-  title: "Services | Fresco",
+  title: "Services | FresCo",
 };
 
 export default function AdminServicesPage() {

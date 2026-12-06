@@ -4,6 +4,7 @@ import pool from "@/lib/db";
 import { LAUNDRY_STATUSES } from "@/lib/constants";
 import { getSession } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
+import { isDeliveryFulfillment } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function GET(
               COALESCE(o.delivery_address, c.address) AS customer_address,
               s.name AS service_name, s.description AS service_description,
               s.starting_price AS service_starting_price,
-              (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.order_id = o.order_id) AS total_paid,
+              (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.order_id = o.order_id AND p.payment_status = 'Paid') AS total_paid,
               (SELECT p.payment_status FROM payments p WHERE p.order_id = o.order_id ORDER BY p.payment_id DESC LIMIT 1) AS payment_status,
               (SELECT p.payment_method FROM payments p WHERE p.order_id = o.order_id ORDER BY p.payment_id DESC LIMIT 1) AS payment_method
        FROM laundry_orders o
@@ -123,7 +124,7 @@ export async function PATCH(
 
     if (order_status !== undefined) {
       const [currentRows] = await connection.execute<RowDataPacket[]>(
-        "SELECT order_reference, order_status, pickup_date, load_type, total_amount, requested_payment_method FROM laundry_orders WHERE order_id = ? FOR UPDATE",
+        "SELECT order_reference, order_status, fulfillment_method, pickup_date, load_type, total_amount, requested_payment_method FROM laundry_orders WHERE order_id = ? FOR UPDATE",
         [orderId]
       );
 
@@ -134,6 +135,17 @@ export async function PATCH(
       }
 
       const currentStatus = currentRow.order_status as string;
+      const deliveryOrder = isDeliveryFulfillment(currentRow.fulfillment_method);
+      const incompatibleStatuses = deliveryOrder
+        ? ["Ready for Pickup", "Completed"]
+        : ["Ready for Delivery", "Delivered"];
+      if (incompatibleStatuses.includes(order_status)) {
+        await connection.rollback();
+        return NextResponse.json(
+          { success: false, error: "This status does not match the order's fulfillment method." },
+          { status: 400 }
+        );
+      }
       const decisionStatuses = new Set(["Accepted", "Rejected"]);
 
       if (order_status === "Pending") {

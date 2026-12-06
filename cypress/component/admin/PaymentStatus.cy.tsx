@@ -60,6 +60,7 @@ describe("PaymentsManager", () => {
 
     cy.wait("@payments");
     cy.contains("tr", "FRC-0042").contains("button", "Mark Paid").filter(":visible").click();
+    cy.get('[role="dialog"]').contains("button", "Confirm payment").click();
     cy.wait("@markPaid");
     cy.contains("Payment marked as Paid.").should("be.visible");
     cy.wait("@payments");

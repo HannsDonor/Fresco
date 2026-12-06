@@ -1,24 +1,32 @@
+import LandingReveal from "./LandingReveal";
+import Link from "next/link";
+import { CalendarDays, WashingMachine, Radar, ShoppingBag } from "lucide-react";
+
 const steps = [
   {
     number: "01",
+    icon: CalendarDays,
     title: "Submit Your Order",
     description:
       "Fill out the booking form with your laundry details and preferred pickup time.",
   },
   {
     number: "02",
+    icon: WashingMachine,
     title: "Laundry is Processed",
     description:
       "Our team accepts your order and begins the cleaning process right away.",
   },
   {
     number: "03",
+    icon: Radar,
     title: "Track Your Laundry",
     description:
       "Use your unique tracking link to monitor your order in real time.",
   },
   {
     number: "04",
+    icon: ShoppingBag,
     title: "Pick Up When Ready",
     description:
       "We'll notify you when your laundry is clean and ready for pickup.",
@@ -27,44 +35,46 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section id="how-it-works" className="bg-brand-50 py-20 lg:py-28">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.25em] text-brand-500">
-            Process
+    <section id="how-it-works" className="landing-section landing-process" aria-labelledby="process-title">
+      <div className="landing-container">
+        <LandingReveal className="landing-section-heading landing-process-heading">
+          <span className="landing-eyebrow">
+            From your to-do list to freshly folded
           </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+          <h2 id="process-title">
             How It Works
           </h2>
-          <p className="mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
-            Four simple steps to clean, fresh laundry.
+          <p>
+            A simple routine. A fresh finish. Follow your laundry every step of the way.
           </p>
-        </div>
+        </LandingReveal>
 
-        <div className="relative mx-auto mt-14 max-w-5xl">
-          <div
-            aria-hidden="true"
-            className="absolute left-[12%] right-[12%] top-7 hidden border-t-2 border-dashed border-brand-300 lg:block"
-          />
-          <ol className="relative grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-            {steps.map((step) => (
-              <li
-                key={step.number}
-                className="relative flex flex-col items-center text-center"
-              >
-                <span className="relative z-10 flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-lg font-extrabold text-brand-500 shadow-md ring-1 ring-brand-100">
-                  {step.number}
-                </span>
-                <h3 className="mt-5 text-lg font-bold text-slate-900">
-                  {step.title}
-                </h3>
-                <p className="mt-2 max-w-[260px] text-sm leading-relaxed text-slate-500">
-                  {step.description}
-                </p>
-              </li>
-            ))}
+        <LandingReveal className="landing-timeline">
+          <svg className="landing-process-path" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M125 50C210 5 290 95 375 50S540 5 625 50S790 95 875 50" pathLength="1" />
+          </svg>
+          <ol>
+            {steps.map((step, index) => {
+              const Icon = step.icon;
+              return (
+                <li key={step.number} className="landing-step">
+                  <LandingReveal delay={index * 100}>
+                    <span className="landing-step-marker">
+                      <Icon size={27} strokeWidth={1.7} aria-hidden="true" />
+                      <span className="landing-step-number">{step.number}</span>
+                    </span>
+                    <h3>{step.title}</h3>
+                    <p>{step.description}</p>
+                  </LandingReveal>
+                </li>
+              );
+            })}
           </ol>
-        </div>
+        </LandingReveal>
+        <LandingReveal className="landing-process-followup">
+          <span>Already booked? Your next update is just a tap away.</span>
+          <Link href="/tracking"><Radar size={17} strokeWidth={1.7} aria-hidden="true" />Track your laundry</Link>
+        </LandingReveal>
       </div>
     </section>
   );

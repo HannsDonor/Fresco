@@ -4,7 +4,8 @@ export default function StatusBadge({ status }: { status: string }) {
   const color = statusColor(status);
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${color.badge}`}
+      data-status={status}
+      className={`admin-status inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${color.badge}`}
     >
       {status}
     </span>
@@ -14,9 +15,10 @@ export default function StatusBadge({ status }: { status: string }) {
 export function PaymentBadge({ status }: { status: string | null }) {
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${paymentBadge(status)}`}
+      data-status={status ?? "Unrecorded"}
+      className={`admin-status inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${paymentBadge(status)}`}
     >
-      {status ?? "—"}
+      {status ?? "Not recorded"}
     </span>
   );
 }

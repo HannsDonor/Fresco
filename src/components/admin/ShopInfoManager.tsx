@@ -1,10 +1,11 @@
 "use client";
 
+import { AdminNotice } from "@/components/admin/AdminUI";
+
 import { useEffect, useState, type ChangeEvent } from "react";
 import Image from "next/image";
 import {
   AlertTriangle,
-  CheckCircle2,
   Clock,
   LoaderCircle,
   Mail,
@@ -251,6 +252,7 @@ export default function ShopInfoManager() {
   }
 
   async function handleSave() {
+    if (saving) return;
     const digits = gcashNumber.replace(/\D/g, "");
     if (digits && !/^09\d{9}$/.test(digits)) {
       setBanner({
@@ -298,7 +300,7 @@ export default function ShopInfoManager() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="admin-portal admin-shop-info space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -329,26 +331,10 @@ export default function ShopInfoManager() {
         </button>
       </div>
 
-      {banner ? (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium ${
-            banner.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-red-200 bg-red-50 text-red-600"
-          }`}
-        >
-          {banner.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-          )}
-          {banner.text}
-        </div>
-      ) : null}
+      {banner && <AdminNotice type={banner.type}>{banner.text}</AdminNotice>}
 
       {loading ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="admin-shop-grid grid gap-6 lg:grid-cols-2">
           {Array.from({ length: 2 }).map((_, index) => (
             <div key={index} className="rounded-2xl bg-white p-6 ring-1 ring-brand-100">
               <div className="h-5 w-40 animate-pulse rounded-md bg-brand-100" />
@@ -387,7 +373,7 @@ export default function ShopInfoManager() {
           </button>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="admin-shop-grid grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl bg-white shadow-sm ring-1 ring-brand-100">
             <div className="flex items-center gap-2.5 border-b border-slate-100 px-6 py-4">
               <Store className="h-5 w-5 text-brand-500" />
@@ -476,10 +462,11 @@ export default function ShopInfoManager() {
                   return (
                     <div
                       key={day}
-                      className="flex flex-1 flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      data-closed={closed}
+                      className="admin-hours-row"
                     >
-                      <div className="flex items-center justify-between gap-3 sm:w-56">
-                        <div className="sm:w-36">
+                      <div className="admin-hours-day">
+                        <div className="admin-hours-label">
                           <p className="text-sm font-bold text-slate-800">{DAY_LABELS[day]}</p>
                           <p
                             className={`text-xs font-medium ${
@@ -503,7 +490,7 @@ export default function ShopInfoManager() {
                           Closed
                         </label>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="admin-hours-times">
                         <label
                           htmlFor={`${day}-open`}
                           className="sr-only"
@@ -592,14 +579,14 @@ export default function ShopInfoManager() {
                   clear.
                 </p>
 
-                <div>
+                <div className="admin-qr-field">
                   <label
                     htmlFor="gcash-qr"
                     className="mb-2 block text-sm font-semibold text-slate-700"
                   >
                     QR Code Image
                   </label>
-                  <div className="flex items-start gap-4">
+                  <div className="admin-qr-upload flex items-start gap-4">
                     <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-2xl bg-slate-50 p-2 ring-1 ring-slate-200">
                       {gcashQrPath ? (
                         <Image

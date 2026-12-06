@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Banknote,
   Check,
-  CheckCircle2,
   Eye,
   LoaderCircle,
   RefreshCw,
@@ -16,6 +15,7 @@ import type { AdminPaymentRow } from "@/lib/types";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { PAYMENT_STATUSES } from "@/lib/constants";
 import { PaymentBadge } from "@/components/admin/StatusBadge";
+import { AdminNotice, AdminDialog, ConfirmDialog, Pagination, usePagination } from "@/components/admin/AdminUI";
 import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
 
 type StatusFilter = "all" | (typeof PAYMENT_STATUSES)[number];
@@ -64,6 +64,8 @@ export default function PaymentsManager() {
   const [date, setDate] = useState<DateFilter>("all");
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedOrderId, setSelectedOrderId] = useState<number | undefined>(undefined);
+  const [confirmPayment, setConfirmPayment] = useState<AdminPaymentRow | null>(null);
+  const [receipt, setReceipt] = useState<AdminPaymentRow | null>(null);
   const [payingId, setPayingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null
@@ -132,6 +134,7 @@ export default function PaymentsManager() {
   }, []);
 
   async function markPaid(paymentId: number) {
+    if (payingId !== null) return;
     setPayingId(paymentId);
     try {
       const response = await fetch(`/api/admin/payments/${paymentId}`, {
@@ -144,6 +147,8 @@ export default function PaymentsManager() {
         setFeedback({ type: "error", text: json?.error ?? "Failed to update payment." });
         return;
       }
+      setConfirmPayment(null);
+      setReceipt(null);
       setFeedback({ type: "success", text: "Payment marked as Paid." });
       setReloadKey((key) => key + 1);
     } catch {
@@ -162,8 +167,10 @@ export default function PaymentsManager() {
     0
   );
 
+  const pagination = usePagination(payments, [q, status, date].join("|"));
+
   return (
-    <div className="space-y-6">
+    <div className="admin-portal admin-payments space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -196,29 +203,16 @@ export default function PaymentsManager() {
         />
       </div>
 
-      {feedback ? (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium ${
-            feedback.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-red-200 bg-red-50 text-red-600"
-          }`}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-          )}
-          {feedback.text}
-        </div>
-      ) : null}
+      <p className="admin-summary-scope">Summary of payments matching the current filters. Collected includes Paid records only.</p>
+
+      {feedback && <AdminNotice type={feedback.type}>{feedback.text}</AdminNotice>}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             data-cy="payments-search"
+            aria-label="Search payments"
             type="search"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
@@ -333,8 +327,8 @@ export default function PaymentsManager() {
               {payments.length === 1 ? "payment" : "payments"}
             </p>
           </div>
-          <div className="hidden max-h-[70vh] overflow-auto md:block">
-            <table className="w-full min-w-[940px] text-left">
+          <div className="admin-table-scroll admin-desktop-table" role="region" aria-label="Payments table" tabIndex={0}>
+            <table className="admin-table admin-payments-table">
               <thead>
                 <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-400">
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Payment</th>
@@ -348,7 +342,7 @@ export default function PaymentsManager() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {payments.map((payment) => (
+                {pagination.rows.map((payment) => (
                   <tr key={payment.payment_id} className="text-sm transition-colors hover:bg-brand-50/40">
                     <td className="px-5 py-3.5 font-mono text-[13px] font-semibold text-slate-700">
                       PY-{String(payment.payment_id).padStart(4, "0")}
@@ -379,17 +373,18 @@ export default function PaymentsManager() {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => setSelectedOrderId(payment.order_id)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100"
+                          onClick={() => setReceipt(payment)}
+                          aria-label={`View receipt PY-${String(payment.payment_id).padStart(4, "0")}`}
+                          title="View payment receipt"
+                          className="admin-view-button"
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
+                          <Eye size={17} aria-hidden="true" />
                         </button>
                         {payment.payment_status === "Pending" ? (
                           <button
                             type="button"
                             disabled={payingId === payment.payment_id}
-                            onClick={() => markPaid(payment.payment_id)}
+                            onClick={() => { setFeedback(null); if (Number(payment.amount) > 0) setConfirmPayment(payment); else setSelectedOrderId(payment.order_id); }}
                             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {payingId === payment.payment_id ? (
@@ -397,7 +392,7 @@ export default function PaymentsManager() {
                             ) : (
                               <Check className="h-3.5 w-3.5" />
                             )}
-                            Mark Paid
+                            {Number(payment.amount) > 0 ? "Mark Paid" : "Set amount"}
                           </button>
                         ) : null}
                       </div>
@@ -408,8 +403,8 @@ export default function PaymentsManager() {
             </table>
           </div>
 
-          <div className="space-y-3 p-4 md:hidden">
-            {payments.map((payment) => (
+          <div className="admin-table-mobile space-y-3 p-4" role="region" aria-label="Payments list" tabIndex={0}>
+            {pagination.rows.map((payment) => (
               <div
                 key={payment.payment_id}
                 className="rounded-2xl border border-slate-100 bg-white p-4"
@@ -459,17 +454,18 @@ export default function PaymentsManager() {
                 <div className="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
                   <button
                     type="button"
-                    onClick={() => setSelectedOrderId(payment.order_id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100"
+                    onClick={() => setReceipt(payment)}
+                    aria-label={`View receipt PY-${String(payment.payment_id).padStart(4, "0")}`}
+                    title="View payment receipt"
+                    className="admin-view-button"
                   >
-                    <Eye className="h-3.5 w-3.5" />
-                    View order
+                    <Eye size={17} aria-hidden="true" />
                   </button>
                   {payment.payment_status === "Pending" ? (
                     <button
                       type="button"
                       disabled={payingId === payment.payment_id}
-                      onClick={() => markPaid(payment.payment_id)}
+                      onClick={() => { setFeedback(null); if (Number(payment.amount) > 0) setConfirmPayment(payment); else setSelectedOrderId(payment.order_id); }}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {payingId === payment.payment_id ? (
@@ -477,7 +473,7 @@ export default function PaymentsManager() {
                       ) : (
                         <Check className="h-3.5 w-3.5" />
                       )}
-                      Mark Paid
+                      {Number(payment.amount) > 0 ? "Mark Paid" : "Set amount"}
                     </button>
                   ) : null}
                 </div>
@@ -487,6 +483,15 @@ export default function PaymentsManager() {
         </div>
       )}
 
+      {!loading && !error && <Pagination {...pagination} total={payments.length} label="payments" />}
+      {receipt && <AdminDialog title="Payment receipt" subtitle={`PY-${String(receipt.payment_id).padStart(4, "0")} ? ${receipt.order_reference}`} onClose={() => setReceipt(null)} footer={<button className="admin-button admin-button-secondary" onClick={() => { setSelectedOrderId(receipt.order_id); setReceipt(null); }}>View order</button>}>
+        <div className="admin-transaction-receipt"><PaymentBadge status={receipt.payment_status} /><strong>{formatPrice(receipt.amount)}</strong><span>{receipt.payment_status === "Paid" ? "Confirmed payment" : "Awaiting payment confirmation"}</span></div>
+        <dl className="admin-receipt-lines"><div><dt>Customer</dt><dd>{receipt.customer_name}</dd></div><div><dt>Order reference</dt><dd>{receipt.order_reference}</dd></div><div><dt>Payment method</dt><dd>{receipt.payment_method}</dd></div><div><dt>Payment date</dt><dd>{receipt.payment_date ? formatDateTime(receipt.payment_date) : "Not recorded"}</dd></div></dl>
+      </AdminDialog>}
+      {confirmPayment && <ConfirmDialog title="Confirm payment" confirmLabel="Confirm payment" busy={payingId !== null} onClose={() => setConfirmPayment(null)} onConfirm={() => markPaid(confirmPayment.payment_id)}>
+        Confirm receipt of <strong>{formatPrice(confirmPayment.amount)}</strong> via {confirmPayment.payment_method} for {confirmPayment.order_reference}? This updates the existing payment record.
+        {feedback?.type === "error" && <AdminNotice type="error">{feedback.text}</AdminNotice>}
+      </ConfirmDialog>}
       {selectedOrderId ? (
         <OrderDetailsModal
           orderId={selectedOrderId}

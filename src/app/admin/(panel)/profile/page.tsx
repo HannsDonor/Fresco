@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ProfileManager from "@/components/admin/ProfileManager";
 
 export const metadata: Metadata = {
-  title: "Profile | Fresco",
+  title: "Profile | FresCo",
 };
 
 export default function AdminProfilePage() {

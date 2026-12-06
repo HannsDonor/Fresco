@@ -81,6 +81,19 @@ export interface DashboardData {
   statusCounts: DashboardStatusCount[];
   recentOrders: AdminOrderRow[];
   todayPickups: AdminOrderRow[];
+  analytics?: DashboardAnalytics;
+}
+
+export type DashboardPeriod = "daily" | "weekly" | "monthly";
+
+export interface DashboardAnalytics {
+  period: DashboardPeriod;
+  series: { date: string; label: string; orders: number; collected: number }[];
+  services: { name: string; count: number }[];
+  methods: { method: string; count: number; collected: number }[];
+  collectedTotal: number;
+  pendingTotal: number;
+  undatedCollected: number;
 }
 
 export interface AdminServiceRow {

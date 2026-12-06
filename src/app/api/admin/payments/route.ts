@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const params: string[] = [];
 
     if (q) {
-      conditions.push("(o.order_reference LIKE ? OR c.name LIKE ? OR c.phone LIKE ?)");
+      conditions.push("(o.order_reference LIKE ? OR COALESCE(o.customer_name, c.name) LIKE ? OR c.phone LIKE ?)");
       const like = `%${q}%`;
       params.push(like, like, like);
     }
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
       `SELECT p.payment_id, p.order_id, p.amount, p.payment_method, p.payment_status,
               DATE_FORMAT(p.payment_date, '%Y-%m-%d %H:%i:%s') AS payment_date,
               p.created_at,
-              o.order_reference, c.name AS customer_name
+              o.order_reference, COALESCE(o.customer_name, c.name) AS customer_name
        FROM payments p
        JOIN laundry_orders o ON o.order_id = p.order_id
        JOIN customers c ON c.customer_id = o.customer_id

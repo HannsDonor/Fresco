@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AlertTriangle, LoaderCircle, X } from "lucide-react";
+import { useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { AdminDialog, AdminNotice, ConfirmDialog } from "@/components/admin/AdminUI";
 import type { AdminServiceRow } from "@/lib/types";
 import { SERVICE_ICONS } from "@/lib/constants";
 import { ServiceIconGlyph } from "@/components/admin/ServiceIconGlyph";
@@ -31,20 +32,10 @@ export default function ServiceFormModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose]);
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
 
-  async function handleSubmit() {
+  async function handleSubmit(confirmed = false) {
+    if (submitting) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
       setError("Please enter a service name.");
@@ -61,6 +52,7 @@ export default function ServiceFormModal({
       return;
     }
 
+    if (service?.is_active === 1 && !isActive && !confirmed) { setConfirmDeactivate(true); return; }
     setSubmitting(true);
     setError(null);
     try {
@@ -91,48 +83,16 @@ export default function ServiceFormModal({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6">
-      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} aria-hidden="true" />
-
-      <div data-cy="service-form-modal" className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10">
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-white px-6 py-4">
-          <div className="min-w-0">
-            <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
-              {isEdit ? "Edit Service" : "Add Service"}
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-500">
-              {isEdit
-                ? "Update the service details below."
-                : "Add a new service to the laundry shop."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close service form"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
-          {error ? (
-            <div
-              role="alert"
-              className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
-            >
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              {error}
-            </div>
-          ) : null}
-
+  return <>
+    <AdminDialog title={isEdit ? "Edit Service" : "Add Service"} subtitle={isEdit ? "Update the service details below." : "Add a new service to the laundry shop."} testId="service-form-modal" onClose={onClose} busy={submitting} footer={<><button className="admin-button admin-button-secondary" disabled={submitting} onClick={onClose}>Cancel</button><button data-cy="service-save" className="admin-button admin-button-primary" disabled={submitting} onClick={() => handleSubmit()}>{submitting && <LoaderCircle size={16} className="animate-spin" />}{submitting ? "Saving..." : isEdit ? "Save Changes" : "Add Service"}</button></>}>
+      <div className="space-y-5">{error && <AdminNotice type="error">{error}</AdminNotice>}
           <div>
             <label htmlFor="service-name" className="mb-2 block text-sm font-semibold text-slate-700">
               Service Name <span className="text-red-500">*</span>
             </label>
             <input
+              data-autofocus
+              aria-required="true"
               data-cy="service-name"
               id="service-name"
               type="text"
@@ -165,7 +125,8 @@ export default function ServiceFormModal({
                 Starting Price (₱) <span className="text-red-500">*</span>
               </label>
               <input
-                data-cy="service-price"
+                aria-required="true"
+              data-cy="service-price"
                 id="service-price"
                 type="number"
                 min="0"
@@ -214,6 +175,7 @@ export default function ServiceFormModal({
             <button
               type="button"
               role="switch"
+              aria-label="Service available for booking"
               aria-checked={isActive}
               onClick={() => setIsActive((value) => !value)}
               className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
@@ -227,37 +189,8 @@ export default function ServiceFormModal({
               />
             </button>
           </label>
-        </div>
-
-        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Cancel
-          </button>
-          <button
-            data-cy="service-save"
-            type="button"
-            disabled={submitting}
-            onClick={handleSubmit}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-500/25 transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting ? (
-              <>
-                <LoaderCircle className="h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : isEdit ? (
-              "Save Changes"
-            ) : (
-              "Add Service"
-            )}
-          </button>
-        </div>
       </div>
-    </div>
-  );
+    </AdminDialog>
+    {confirmDeactivate && <ConfirmDialog title="Deactivate service?" confirmLabel="Deactivate" busy={submitting} onClose={() => setConfirmDeactivate(false)} onConfirm={() => handleSubmit(true)}>Customers will no longer be able to select this service for new bookings. Existing orders are retained.{error && <AdminNotice type="error">{error}</AdminNotice>}</ConfirmDialog>}
+  </>;
 }

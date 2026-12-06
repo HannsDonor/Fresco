@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import OrderTracking from "@/components/OrderTracking";
+import { bookingFont } from "@/lib/bookingFont";
 
 export async function generateMetadata({
   params,
@@ -19,5 +20,5 @@ export default async function TrackPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  return <OrderTracking token={token} />;
+  return <div className={bookingFont.className}><OrderTracking token={token} /></div>;
 }

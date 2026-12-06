@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import type { RowDataPacket } from "mysql2";
 import pool from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { LAUNDRY_STATUSES } from "@/lib/constants";
+import { getDashboardAnalytics } from "@/lib/dashboardAnalytics";
+import type { DashboardPeriod } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +24,9 @@ SELECT o.order_id, o.order_reference, o.tracking_token, o.service_id,
        DATE_FORMAT(o.pickup_date, '%Y-%m-%d') AS pickup_date,
        DATE_FORMAT(o.pickup_time, '%H:%i') AS pickup_time,
        o.order_status, o.total_amount, o.created_at, o.updated_at,
-       c.customer_id, c.name AS customer_name, c.phone AS customer_phone,
+       c.customer_id, COALESCE(o.customer_name, c.name) AS customer_name, c.phone AS customer_phone,
        s.name AS service_name,
-       (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.order_id = o.order_id) AS total_paid,
+       (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.order_id = o.order_id AND p.payment_status = 'Paid') AS total_paid,
        (SELECT p.payment_status FROM payments p WHERE p.order_id = o.order_id ORDER BY p.payment_id DESC LIMIT 1) AS payment_status,
        (SELECT p.payment_method FROM payments p WHERE p.order_id = o.order_id ORDER BY p.payment_id DESC LIMIT 1) AS payment_method
 FROM laundry_orders o
@@ -31,7 +34,7 @@ JOIN customers c ON c.customer_id = o.customer_id
 JOIN services_offered s ON s.service_id = o.service_id
 `;
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
@@ -39,11 +42,6 @@ export async function GET() {
 
   try {
     const today = todayString();
-
-    const [totalRows] = await pool.query<RowDataPacket[]>(
-      "SELECT COUNT(*) AS c FROM laundry_orders"
-    );
-    const total = Number(totalRows[0].c);
 
     const [statusRows] = await pool.query<RowDataPacket[]>(
       "SELECT order_status AS status, COUNT(*) AS c FROM laundry_orders GROUP BY order_status"
@@ -53,11 +51,12 @@ export async function GET() {
       countByStatus[row.status] = Number(row.c);
     }
 
-    const dashboardStatuses = ["Pending", "Accepted", "Completed", "Delivered"];
+    const dashboardStatuses = [...new Set<string>([...LAUNDRY_STATUSES, ...Object.keys(countByStatus)])];
     const statusCounts = dashboardStatuses.map((status) => ({
       status,
       count: countByStatus[status] ?? 0,
     }));
+    const total = statusCounts.reduce((sum, entry) => sum + entry.count, 0);
 
     const pending = countByStatus["Pending"] ?? 0;
     const active = ACTIVE_STATUSES.reduce((sum, s) => sum + (countByStatus[s] ?? 0), 0);
@@ -112,9 +111,13 @@ export async function GET() {
     );
 
     const [pickupRows] = await pool.query<RowDataPacket[]>(
-      `${ORDER_SELECT} WHERE o.pickup_date = ? ORDER BY o.pickup_time ASC`,
+      `${ORDER_SELECT} WHERE o.pickup_date = ? AND o.order_status NOT IN ('Cancelled', 'Rejected') ORDER BY o.pickup_time ASC`,
       [today]
     );
+
+    const requestedPeriod = new URL(request.url).searchParams.get("period");
+    const period: DashboardPeriod = requestedPeriod === "weekly" || requestedPeriod === "monthly" ? requestedPeriod : "daily";
+    const analytics = await getDashboardAnalytics(pool, period, new Date());
 
     return NextResponse.json({
       success: true,
@@ -128,6 +131,7 @@ export async function GET() {
       statusCounts,
       recentOrders: recentRows,
       todayPickups: pickupRows,
+      analytics,
     });
   } catch {
     return NextResponse.json(

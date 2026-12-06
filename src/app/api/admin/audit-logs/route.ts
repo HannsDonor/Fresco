@@ -17,6 +17,9 @@ export async function GET(request: Request) {
     ? Math.min(Math.max(requestedLimit, 1), 100)
     : 25;
 
+  const requestedOffset = Number(searchParams.get("offset") ?? 0);
+  const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
+
   try {
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT a.audit_id, a.action, a.table_name, a.order_reference, a.details, a.created_at,
@@ -24,10 +27,11 @@ export async function GET(request: Request) {
        FROM audit_logs a
        JOIN admins ad ON ad.admin_id = a.admin_id
        ORDER BY a.created_at DESC, a.audit_id DESC
-       LIMIT ${limit}`
+       LIMIT ${limit} OFFSET ${offset}`
     );
 
-    return NextResponse.json({ success: true, logs: rows });
+    const [totals] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM audit_logs a JOIN admins ad ON ad.admin_id = a.admin_id");
+    return NextResponse.json({ success: true, logs: rows, total: Number(totals[0].total), limit, offset });
   } catch {
     return NextResponse.json(
       { success: false, error: "Failed to load audit history." },

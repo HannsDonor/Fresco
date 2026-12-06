@@ -1,7 +1,9 @@
 "use client";
 
+import { AdminNotice } from "@/components/admin/AdminUI";
+
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, LoaderCircle, RefreshCw, Save, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, LoaderCircle, RefreshCw, Save, SlidersHorizontal, ShoppingBasket } from "lucide-react";
 import type { AdminShopInfo } from "@/lib/types";
 
 const inputClasses =
@@ -12,11 +14,14 @@ interface Banner {
   text: string;
 }
 
+type CapacityKey = keyof Pick<AdminShopInfo, "daily_capacity_kg" | "small_load_kg" | "medium_load_kg" | "large_load_kg">;
+type CapacityForm = Record<CapacityKey, string>;
+const capacityLabels: Record<CapacityKey, string> = {
+  daily_capacity_kg: "Daily capacity", small_load_kg: "Small load", medium_load_kg: "Medium load", large_load_kg: "Large load",
+};
+
 export default function ShopSettingsManager() {
-  const [settings, setSettings] = useState<Pick<
-    AdminShopInfo,
-    "daily_capacity_kg" | "small_load_kg" | "medium_load_kg" | "large_load_kg"
-  > | null>(null);
+  const [settings, setSettings] = useState<CapacityForm | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -37,10 +42,10 @@ export default function ShopSettingsManager() {
         }
         const data = json.data as AdminShopInfo;
         setSettings({
-          daily_capacity_kg: data.daily_capacity_kg,
-          small_load_kg: data.small_load_kg,
-          medium_load_kg: data.medium_load_kg,
-          large_load_kg: data.large_load_kg,
+          daily_capacity_kg: String(data.daily_capacity_kg),
+          small_load_kg: String(data.small_load_kg),
+          medium_load_kg: String(data.medium_load_kg),
+          large_load_kg: String(data.large_load_kg),
         });
         setError(false);
       } catch {
@@ -64,21 +69,30 @@ export default function ShopSettingsManager() {
 
   function updateSetting(
     field: keyof NonNullable<typeof settings>,
-    value: number
+    value: string
   ) {
     setSettings((current) => (current ? { ...current, [field]: value } : current));
     setBanner(null);
   }
 
   async function handleSave() {
-    if (!settings) return;
+    if (!settings || saving) return;
+    const payload = {} as Record<CapacityKey, number>;
+    for (const field of Object.keys(settings) as CapacityKey[]) {
+      const value = Number(settings[field]);
+      if (!Number.isInteger(value) || value < 1 || value > 1000) {
+        setBanner({ type: "error", text: `${capacityLabels[field]} must be a whole number between 1 and 1000.` });
+        return;
+      }
+      payload[field] = value;
+    }
     setSaving(true);
     setBanner(null);
     try {
       const response = await fetch("/api/admin/shop-information", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify(payload),
       });
       const json = await response.json().catch(() => null);
       if (!response.ok) {
@@ -103,7 +117,7 @@ export default function ShopSettingsManager() {
     : [];
 
   return (
-    <div className="space-y-6">
+    <div className="admin-portal admin-settings space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -124,19 +138,7 @@ export default function ShopSettingsManager() {
         </button>
       </div>
 
-      {banner ? (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium ${
-            banner.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-red-200 bg-red-50 text-red-600"
-          }`}
-        >
-          {banner.type === "success" ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          {banner.text}
-        </div>
-      ) : null}
+      {banner && <AdminNotice type={banner.type}>{banner.text}</AdminNotice>}
 
       {loading ? (
         <div className="rounded-2xl bg-white p-6 ring-1 ring-brand-100">
@@ -163,7 +165,7 @@ export default function ShopSettingsManager() {
           </button>
         </div>
       ) : (
-        <div className="max-w-3xl rounded-2xl bg-white shadow-sm ring-1 ring-brand-100">
+        <div className="admin-capacity-settings rounded-2xl bg-white shadow-sm ring-1 ring-brand-100">
           <div className="flex items-center gap-2.5 border-b border-slate-100 px-6 py-4">
             <SlidersHorizontal className="h-5 w-5 text-brand-500" />
             <h2 className="text-base font-bold text-slate-900">Daily Capacity</h2>
@@ -171,7 +173,7 @@ export default function ShopSettingsManager() {
           <div className="space-y-5 px-6 py-5">
             <p className="text-xs font-medium leading-relaxed text-slate-500">
               Set the maximum estimated kilograms the shop can accept for one pickup date.
-              Small uses 3 kg, Medium uses 6 kg, and Large uses 7 kg by default.
+              The configured load weights below are used by booking availability and the dashboard.
             </p>
             <div>
               <label htmlFor="daily-capacity-kg" className="mb-2 block text-sm font-semibold text-slate-700">
@@ -184,13 +186,14 @@ export default function ShopSettingsManager() {
                 max={1000}
                 step={1}
                 value={settings.daily_capacity_kg}
-                onChange={(event) => updateSetting("daily_capacity_kg", Number(event.target.value))}
+                onChange={(event) => updateSetting("daily_capacity_kg", event.target.value)}
                 className={`${inputClasses} sm:max-w-64`}
               />
             </div>
             <div className="grid gap-5 sm:grid-cols-3">
               {fields.map(([field, label, value]) => (
-                <div key={field}>
+                <div key={field} className="admin-load-setting">
+                  <ShoppingBasket size={field === "small_load_kg" ? 28 : field === "medium_load_kg" ? 34 : 40} aria-hidden="true" />
                   <label htmlFor={field} className="mb-2 block text-sm font-semibold text-slate-700">
                     {label}
                   </label>
@@ -201,7 +204,7 @@ export default function ShopSettingsManager() {
                     max={1000}
                     step={1}
                     value={value}
-                    onChange={(event) => updateSetting(field, Number(event.target.value))}
+                    onChange={(event) => updateSetting(field, event.target.value)}
                     className={inputClasses}
                   />
                 </div>

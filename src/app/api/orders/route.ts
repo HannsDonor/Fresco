@@ -7,6 +7,7 @@ import {
   LOAD_TYPES,
   PAYMENT_METHODS,
 } from "@/lib/constants";
+import { isDeliveryFulfillment } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
 
@@ -183,7 +184,7 @@ export async function POST(request: Request) {
       [
         customerId,
         name,
-        address,
+        isDeliveryFulfillment(fulfillmentMethod) ? address : null,
         orderReference,
         trackingToken,
         serviceId,

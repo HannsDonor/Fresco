@@ -3,57 +3,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  BadgeCheck,
   Check,
   Copy,
-  Home,
   LoaderCircle,
   Radar,
-  WashingMachine,
 } from "lucide-react";
-
-interface OrderData {
-  order_reference: string;
-  tracking_token: string;
-  order_status: string;
-  created_at: string;
-  pickup_date: string;
-  pickup_time: string;
-  service: { name: string; starting_price: string | number };
-  customer: { name: string };
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return "—";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "—";
-  return parsed.toLocaleDateString("en-US", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
-function formatPickup(date: string, time: string): string {
-  if (!date) return "—";
-  const parsed = new Date(`${date}T00:00:00`);
-  const dateLabel = parsed.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-  const [h, m] = (time ?? "00:00").split(":");
-  let hour = Number(h);
-  const period = hour >= 12 ? "PM" : "AM";
-  hour = hour % 12 || 12;
-  const timeLabel = m === "00" ? `${hour} ${period}` : `${hour}:${m} ${period}`;
-  return `${dateLabel} at ${timeLabel}`;
-}
+import BookingHeader from "./BookingHeader";
+import OrderReceipt, { type CustomerOrder } from "./OrderReceipt";
+import "@/app/booking.css";
+import "@/app/order-experience.css";
 
 export default function OrderConfirmation({ token }: { token: string }) {
-  const [order, setOrder] = useState<OrderData | null>(null);
+  const [order, setOrder] = useState<CustomerOrder | null>(null);
   const [loading, setLoading] = useState(() => Boolean(token));
   const [error, setError] = useState(() => !token);
   const [copied, setCopied] = useState(false);
@@ -99,148 +60,61 @@ export default function OrderConfirmation({ token }: { token: string }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-brand-50">
-      <header className="border-b border-brand-900/5 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white">
-              <WashingMachine className="h-5 w-5" strokeWidth={2.2} />
-            </span>
-            <span className="text-xl font-extrabold tracking-widest text-slate-900">
-              FRESCO
-            </span>
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[15px] font-semibold text-slate-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
-          >
-            <Home className="h-[18px] w-[18px]" />
-            Back to Home
-          </Link>
-        </div>
-      </header>
-
-      <main className="flex flex-1 flex-col px-5 py-12 sm:px-8 lg:py-20">
-        <div className="mx-auto w-full max-w-2xl">
+    <div className="booking-page order-page order-confirmation-page">
+      <BookingHeader />
+      <main className="booking-main">
+        <div className="order-confirmation-shell">
           {loading ? (
-            <div className="flex flex-col items-center gap-4 rounded-[1.75rem] bg-white px-6 py-16 text-center shadow-xl shadow-brand-950/5 ring-1 ring-brand-100">
-              <LoaderCircle className="h-8 w-8 animate-spin text-brand-500" />
-              <p className="text-sm font-medium text-slate-500">Loading your booking...</p>
+            <div className="booking-panel booking-empty-state order-enter" role="status">
+              <LoaderCircle className="h-8 w-8 animate-spin" aria-hidden="true" />
+              <p>Loading your booking...</p>
             </div>
           ) : error || !order ? (
-            <div className="rounded-[1.75rem] bg-white px-6 py-16 text-center shadow-xl shadow-brand-950/5 ring-1 ring-brand-100">
-              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-red-50 text-red-500 ring-1 ring-red-100">
-                <Radar className="h-8 w-8" />
-              </span>
-              <h1 className="mt-6 text-2xl font-extrabold tracking-tight text-slate-900">
-                We couldn&apos;t find your booking
-              </h1>
-              <p className="mt-3 text-base leading-relaxed text-slate-600">
-                The tracking ID may be invalid. Check your tracking link or contact FRESCO
-                directly.
-              </p>
-              <Link
-                href="/tracking"
-                className="mt-8 inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-500 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-brand-500/25 transition-colors hover:bg-brand-600"
-              >
-                <Radar className="h-5 w-5" />
-                Track Your Laundry
+            <div className="booking-panel booking-empty-state order-enter">
+              <span className="booking-not-found-icon"><Radar size={30} strokeWidth={1.7} aria-hidden="true" /></span>
+              <h1>We couldn&apos;t find your booking</h1>
+              <p>The tracking ID may be invalid. Check your tracking link or contact FRESCO directly.</p>
+              <Link href="/tracking" className="booking-button booking-button-primary">
+                <Radar size={18} strokeWidth={1.7} aria-hidden="true" />Track Your Laundry
               </Link>
             </div>
           ) : (
-            <div className="space-y-6">
-              <div className="rounded-[1.75rem] bg-white px-6 py-10 text-center shadow-xl shadow-brand-950/5 ring-1 ring-brand-100 sm:px-10">
-                <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-500 text-white shadow-lg shadow-brand-500/30">
-                  <Check className="h-8 w-8" strokeWidth={3} />
+            <article className="booking-panel order-paper order-enter" aria-labelledby="order-submitted-heading">
+              <header className="order-submission-heading">
+                <span className="booking-success-mark order-success-mark" aria-hidden="true">
+                  <Check className="booking-check" size={30} strokeWidth={2} />
                 </span>
-                <h1 className="mt-6 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-                  Laundry Request Submitted!
-                </h1>
-                <p className="mt-3 text-base leading-relaxed text-slate-600">
-                  Your order has been received. We&apos;ll process it shortly.
-                </p>
-
-                <div className="mt-8 space-y-3 rounded-2xl border border-brand-100 bg-brand-50/60 p-6 text-left">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-slate-500">Order Reference</span>
-                    <span className="font-mono text-lg font-extrabold text-slate-900">
-                      {order.order_reference}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-slate-500">Status</span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-3 py-1 text-sm font-bold text-brand-700">
-                      <BadgeCheck className="h-4 w-4" />
-                      Order Submitted / {order.order_status}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-slate-500">Customer</span>
-                    <span className="text-[15px] font-bold text-slate-800">{order.customer.name}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-slate-500">Service</span>
-                    <span className="text-[15px] font-bold text-slate-800">{order.service.name}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-slate-500">Date Submitted</span>
-                    <span className="text-[15px] font-bold text-slate-800">
-                      {formatDate(order.created_at)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-slate-500">Preferred Pickup</span>
-                    <span className="text-right text-[15px] font-bold text-slate-800">
-                      {formatPickup(order.pickup_date, order.pickup_time)}
-                    </span>
-                  </div>
+                <div>
+                  <span className="booking-eyebrow">Request received</span>
+                  <h1 id="order-submitted-heading">Laundry Request Submitted!</h1>
+                  <p>{order.order_status === "Pending"
+                    ? "Your request is saved and awaiting the shop's review."
+                    : "Your request is saved. Follow your current order status below."}</p>
                 </div>
+              </header>
+              <div className="booking-confirmation-details">
+                <OrderReceipt order={order} />
               </div>
-
-              <div className="rounded-[1.75rem] bg-white px-6 py-8 shadow-xl shadow-brand-950/5 ring-1 ring-brand-100 sm:px-10">
-                <h2 className="text-center text-xl font-extrabold tracking-tight text-slate-900">
-                  Track Your Laundry
-                </h2>
-                <p className="mx-auto mt-2 max-w-md text-center text-sm leading-relaxed text-slate-600">
-                  Use this unique tracking link to check your laundry status anytime — no
-                  account required.
-                </p>
-
-                <div className="mt-6 flex items-center justify-center gap-3">
-                  <span className="rounded-2xl bg-slate-900 px-6 py-4 font-mono text-xl font-extrabold tracking-wider text-white">
-                    {order.tracking_token}
-                  </span>
+              <section className="order-tracking-slip" aria-labelledby="receipt-tracking-heading">
+                <div className="order-tracking-intro">
+                  <h2 id="receipt-tracking-heading"><Radar size={21} strokeWidth={1.7} aria-hidden="true" />Track Your Laundry</h2>
+                  <p>Your laundry updates, all in one place. Keep this ID or save your tracking link.</p>
                 </div>
-
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
-                  <button
-                    type="button"
-                    onClick={copyToken}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-300 hover:text-brand-700"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="h-4 w-4 text-brand-500" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-4 w-4" />
-                        Copy Tracking ID
-                      </>
-                    )}
+                <div className="order-tracking-code"><span>{order.tracking_token}</span></div>
+                <div className="order-confirmation-actions">
+                  <button type="button" onClick={copyToken} aria-live="polite" className="booking-button booking-button-secondary">
+                    <span key={String(copied)} className="order-copy-feedback">
+                      {copied ? <Check className="booking-check" size={17} strokeWidth={1.7} aria-hidden="true" /> : <Copy size={17} strokeWidth={1.7} aria-hidden="true" />}
+                      {copied ? "Copied!" : "Copy Tracking ID"}
+                    </span>
                   </button>
-                  <Link
-                    href={`/track/${encodeURIComponent(order.tracking_token)}`}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-brand-500/25 transition-colors hover:bg-brand-600"
-                  >
-                    <Radar className="h-4 w-4" />
-                    Track My Order
-                    <span aria-hidden="true">→</span>
+                  <Link href={`/track/${encodeURIComponent(order.tracking_token)}`} className="booking-button booking-button-primary">
+                    <Radar size={18} strokeWidth={1.7} aria-hidden="true" />Track My Order
                   </Link>
                 </div>
-              </div>
-            </div>
+                <p className="order-account-note">No account required. Just your tracking ID.</p>
+              </section>
+            </article>
           )}
         </div>
       </main>

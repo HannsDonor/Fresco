@@ -36,7 +36,7 @@ export const PAYMENT_METHODS = ["Cash", "GCash"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  Cash: "Pay the delivery rider in cash",
+  Cash: "Pay in cash.",
   GCash: "Send payment via GCash",
 };
 

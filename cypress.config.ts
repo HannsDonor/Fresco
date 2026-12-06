@@ -22,7 +22,7 @@ async function cleanupTestBooking(orderId: number): Promise<null> {
   try {
     await connection.beginTransaction();
     const [orders] = await connection.execute<RowDataPacket[]>(
-      "SELECT customer_id, customer_name FROM laundry_orders WHERE order_id = ?",
+      "SELECT customer_id, customer_name, order_reference FROM laundry_orders WHERE order_id = ?",
       [orderId]
     );
     if (
@@ -33,6 +33,10 @@ async function cleanupTestBooking(orderId: number): Promise<null> {
       return null;
     }
 
+    await connection.execute(
+      "DELETE FROM audit_logs WHERE order_reference = ?",
+      [orders[0].order_reference]
+    );
     await connection.execute(
       "DELETE FROM laundry_orders WHERE order_id = ? AND customer_name LIKE 'Cypress %'",
       [orderId]
@@ -53,6 +57,47 @@ async function cleanupTestBooking(orderId: number): Promise<null> {
   }
 }
 
+async function testBookingFulfillment(orderId: number) {
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    throw new Error("Invalid test order ID.");
+  }
+  const connection = await mysql.createConnection({
+    host: process.env.DB_HOST ?? "localhost",
+    port: Number(process.env.DB_PORT ?? 3306),
+    user: process.env.DB_USER ?? "root",
+    password: process.env.DB_PASSWORD ?? "",
+    database: "fresco_laundry_test",
+  });
+  try {
+    const [orders] = await connection.execute<RowDataPacket[]>(
+      `SELECT o.fulfillment_method, o.requested_payment_method, o.delivery_address,
+              o.total_amount, s.starting_price
+       FROM laundry_orders o
+       JOIN services_offered s ON s.service_id = o.service_id
+       WHERE o.order_id = ? AND o.customer_name LIKE 'Cypress %'`,
+      [orderId]
+    );
+    if (!orders[0]) throw new Error("Only Cypress test bookings can be inspected.");
+    return orders[0];
+  } finally {
+    await connection.end();
+  }
+}
+
+async function adminDataSnapshot() {
+  const connection = await mysql.createConnection({
+    host: process.env.DB_HOST ?? "localhost", port: Number(process.env.DB_PORT ?? 3306),
+    user: process.env.DB_USER ?? "root", password: process.env.DB_PASSWORD ?? "",
+    database: "fresco_laundry_test",
+  });
+  try {
+    const [orders] = await connection.query("SELECT order_id, service_id, load_type, order_status, DATE_FORMAT(created_at, '%Y-%m-%d') AS created_date, DATE_FORMAT(pickup_date, '%Y-%m-%d') AS pickup_date FROM laundry_orders");
+    const [payments] = await connection.query("SELECT payment_id, order_id, amount, payment_status, payment_method, DATE_FORMAT(payment_date, '%Y-%m-%d') AS paid_date FROM payments");
+    const [settings] = await connection.query<RowDataPacket[]>("SELECT daily_capacity_kg, small_load_kg, medium_load_kg, large_load_kg FROM shop_information ORDER BY shop_id LIMIT 1");
+    return { orders, payments, settings: settings[0] };
+  } finally { await connection.end(); }
+}
+
 export default defineConfig({
   video: false,
   screenshotOnRunFailure: true,
@@ -70,7 +115,13 @@ export default defineConfig({
     supportFile: "cypress/support/e2e.ts",
     defaultCommandTimeout: 10_000,
     setupNodeEvents(on) {
-      on("task", { cleanupTestBooking });
+      on("task", { cleanupTestBooking, testBookingFulfillment, adminDataSnapshot });
+      on("before:browser:launch", (browser, options) => {
+        if (browser.family === "chromium" && browser.name !== "electron") {
+          options.args.push("--window-size=1660,1100", "--force-device-scale-factor=1");
+        }
+        return options;
+      });
     },
   },
 

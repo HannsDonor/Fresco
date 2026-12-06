@@ -5,7 +5,7 @@ describe("ProfileManager", () => {
     cy.intercept("GET", "/api/auth/profile", {
       body: { success: true, admin: { name: "Cypress Test Admin", username: "cypress_admin" } },
     }).as("profile");
-    cy.intercept("GET", "/api/admin/audit-logs?limit=50", {
+    cy.intercept("GET", "/api/admin/audit-logs?limit=10&offset=0", {
       body: { success: true, logs: [] },
     }).as("auditLogs");
   });

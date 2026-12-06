@@ -33,7 +33,17 @@ describe("Admin authentication", () => {
     cy.loginAsAdmin();
     cy.visit("/admin");
     cy.contains("h1", "Dashboard").should("be.visible");
-    cy.logoutAdmin();
+    cy.intercept("POST", "/api/auth/logout").as("logout");
+    cy.get('[data-cy="admin-logout"]').click();
+    cy.contains("Are you sure you want to log out").should("be.visible");
+    cy.screenshot("admin-logout-confirmation", { capture: "fullPage" });
+    cy.contains("button", "Cancel").click();
+    cy.get('[role="dialog"]').should("not.exist");
+    cy.request("/api/auth/profile").its("status").should("eq", 200);
+    cy.get('[data-cy="admin-logout"]').click();
+    cy.contains("button", "Yes, log out").click();
+    cy.wait("@logout").its("response.statusCode").should("eq", 200);
+    cy.location("pathname").should("eq", "/admin/login");
     cy.request({ url: "/api/auth/profile", failOnStatusCode: false })
       .its("status")
       .should("eq", 401);

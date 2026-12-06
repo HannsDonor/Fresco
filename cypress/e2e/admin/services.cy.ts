@@ -20,13 +20,14 @@ describe("Admin service management", () => {
     cy.get('[data-cy="service-save"]').click();
     cy.contains("tr", updatedName).should("be.visible");
     cy.get(`[aria-label="Toggle ${updatedName} active"]`).filter(":visible").click();
+    cy.get('[role="dialog"]').contains("button", "Deactivate").click();
     cy.contains(`${updatedName} is now inactive.`).should("be.visible");
     cy.get(`[aria-label="Toggle ${updatedName} active"]`).filter(":visible").click();
     cy.contains(`${updatedName} is now active.`).should("be.visible");
 
     cy.contains("tr", updatedName).as("serviceRow");
     cy.get("@serviceRow").within(() => cy.contains("button", "Delete").filter(":visible").click());
-    cy.get("@serviceRow").within(() => cy.contains("button", "Delete").filter(":visible").last().click());
+    cy.get('[role="dialog"]').contains("button", "Delete service").click();
     cy.contains("tr", updatedName).should("not.exist");
   });
 });

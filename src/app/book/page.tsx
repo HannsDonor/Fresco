@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import BookingWizard from "@/components/BookingWizard";
+import { bookingFont } from "@/lib/bookingFont";
 
 export const metadata: Metadata = {
   title: "Book a Laundry Service | Fresco",
@@ -15,8 +16,10 @@ export default async function BookPage({
   const params = await searchParams;
   const serviceId = params?.service_id ? Number(params.service_id) : undefined;
   return (
-    <BookingWizard
-      initialServiceId={Number.isInteger(serviceId) && serviceId! > 0 ? serviceId : undefined}
-    />
+    <div className={bookingFont.className}>
+      <BookingWizard
+        initialServiceId={Number.isInteger(serviceId) && serviceId! > 0 ? serviceId : undefined}
+      />
+    </div>
   );
 }

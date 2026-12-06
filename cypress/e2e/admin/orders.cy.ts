@@ -5,7 +5,7 @@ describe("Admin order management", () => {
       cy.visitAdminPage("/admin/orders");
       cy.wait("@orders").its("response.statusCode").should("eq", 200);
       cy.get('[data-cy="orders-search"]').type(order_reference);
-      cy.get('[data-cy="orders-table"]').contains(order_reference).should("be.visible").click();
+      cy.get('[data-cy="orders-table"]').contains("tr", order_reference).find('button[aria-label^="View order "]').should("have.text", "").click();
       cy.contains("h2", "Order Details").should("be.visible");
       cy.contains(order_reference).should("be.visible");
     });

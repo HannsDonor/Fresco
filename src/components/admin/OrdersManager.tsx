@@ -12,6 +12,7 @@ import type { AdminOrderRow } from "@/lib/types";
 import { formatDateShort, formatPrice, formatTime } from "@/lib/format";
 import { LAUNDRY_STATUSES } from "@/lib/constants";
 import StatusBadge, { PaymentBadge } from "@/components/admin/StatusBadge";
+import { Pagination, usePagination } from "@/components/admin/AdminUI";
 import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
 
 type StatusFilter = "all" | (typeof LAUNDRY_STATUSES)[number];
@@ -134,8 +135,10 @@ export default function OrdersManager({
     setReloadKey((key) => key + 1);
   }, []);
 
+  const pagination = usePagination(orders, [q, status, date, payment, from, to].join("|"));
+
   return (
-    <div className="space-y-6" data-cy="orders-manager" data-ready={!loading && !error}>
+    <div className="admin-portal admin-orders space-y-6" data-cy="orders-manager" data-ready={!loading && !error}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -147,11 +150,12 @@ export default function OrdersManager({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="admin-order-filters">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             data-cy="orders-search"
+            aria-label="Search orders"
             type="search"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
@@ -159,7 +163,7 @@ export default function OrdersManager({
             className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition-colors focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
           />
         </div>
-        <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="admin-order-filter-controls">
           <div className="relative">
             <select
               value={status}
@@ -324,16 +328,14 @@ export default function OrdersManager({
               {orders.length === 1 ? "order" : "orders"}
             </p>
           </div>
-          <div className="hidden max-h-[70vh] overflow-auto md:block">
-      <table data-cy="orders-table" className="w-full min-w-[1040px] text-left">
+          <div className="admin-table-scroll admin-desktop-table" role="region" aria-label="Orders table" tabIndex={0}>
+      <table data-cy="orders-table" className="admin-table admin-orders-table">
               <thead>
                 <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-400">
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Order Reference</th>
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Customer</th>
-                  <th className="sticky top-0 z-10 bg-white px-5 py-3">Contact</th>
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Service</th>
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Pickup Date</th>
-                  <th className="sticky top-0 z-10 bg-white px-5 py-3">Pickup Time</th>
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Status</th>
                   <th className="sticky top-0 z-10 bg-white px-5 py-3">Payment</th>
                   <th className="sticky top-0 z-10 bg-white px-5 py-3 text-right">Total</th>
@@ -341,7 +343,7 @@ export default function OrdersManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {orders.map((order) => (
+                {pagination.rows.map((order) => (
                   <tr
                     key={order.order_id}
                     onClick={() => setSelectedOrderId(order.order_id)}
@@ -351,15 +353,12 @@ export default function OrdersManager({
                       {order.order_reference}
                     </td>
                     <td className="px-5 py-3.5 font-medium text-slate-800">
-                      {order.customer_name}
+                      <span className="admin-cell-title" title={order.customer_name}>{order.customer_name}</span><small className="admin-cell-note">{order.customer_phone}</small>
                     </td>
-                    <td className="px-5 py-3.5 text-slate-500">{order.customer_phone}</td>
                     <td className="px-5 py-3.5 text-slate-500">{order.service_name}</td>
                     <td className="px-5 py-3.5 text-slate-500">
                       {formatDateShort(order.pickup_date)}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-500">
-                      {formatTime(order.pickup_time)}
+<small className="admin-cell-note">{formatTime(order.pickup_time)}</small>
                     </td>
                     <td className="px-5 py-3.5">
                       <StatusBadge status={order.order_status} />
@@ -384,10 +383,11 @@ export default function OrdersManager({
                           event.stopPropagation();
                           setSelectedOrderId(order.order_id);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100"
+                        aria-label={`View order ${order.order_reference}`}
+                        title="View order"
+                        className="admin-view-button"
                       >
-                        <Eye className="h-3.5 w-3.5" />
-                        View
+                        <Eye size={17} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
@@ -396,11 +396,12 @@ export default function OrdersManager({
             </table>
           </div>
 
-          <div className="space-y-3 p-4 md:hidden">
-            {orders.map((order) => (
+          <div className="admin-table-mobile space-y-3 p-4" role="region" aria-label="Orders list" tabIndex={0}>
+            {pagination.rows.map((order) => (
               <div
                 key={order.order_id}
                 role="button"
+                aria-label={`View order ${order.order_reference}`}
                 tabIndex={0}
                 onClick={() => setSelectedOrderId(order.order_id)}
                 onKeyDown={(event) => {
@@ -447,7 +448,7 @@ export default function OrdersManager({
                     </dt>
                     <dd className="text-slate-600">
                       {order.payment_method ? `${order.payment_method} · ` : ""}
-                      {order.payment_status}
+                      {order.payment_status ?? "Not recorded"}
                     </dd>
                   </div>
                   <div className="text-right">
@@ -461,9 +462,8 @@ export default function OrdersManager({
                 </dl>
 
                 <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">
-                    <Eye className="h-3.5 w-3.5" />
-                    View details
+                  <span className="admin-view-button" title="View order" aria-hidden="true">
+                    <Eye size={17} />
                   </span>
                 </div>
               </div>
@@ -471,6 +471,8 @@ export default function OrdersManager({
           </div>
         </div>
       )}
+
+      {!loading && !error && <Pagination {...pagination} total={orders.length} label="orders" />}
 
       {selectedOrderId ? (
         <OrderDetailsModal

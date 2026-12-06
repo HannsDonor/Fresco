@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { WashingMachine, Menu, X } from "lucide-react";
 
@@ -12,64 +12,78 @@ const navLinks = [
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [active, setActive] = useState("");
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      setScrolled(window.scrollY > 12);
+      let current = "";
+      for (const { href } of navLinks) {
+        const section = document.getElementById(href.slice(1));
+        if (section && section.getBoundingClientRect().top <= 180) current = href;
+      }
+      setActive(current);
+      frame = 0;
+    };
+    const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
+    document.addEventListener("keydown", closeOnEscape);
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-900/5 bg-white/90 backdrop-blur">
-      <nav className="mx-auto grid h-[72px] max-w-7xl grid-cols-2 items-center px-5 sm:px-8 lg:grid-cols-3">
-        <Link href="/" className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white shadow-sm">
-            <WashingMachine className="h-5 w-5" strokeWidth={2.2} />
-          </span>
-          <span className="text-xl font-extrabold tracking-widest text-slate-900">
-            FRESCO
-          </span>
+    <header className={`landing-header${scrolled ? " is-scrolled" : ""}`}>
+      <nav className="landing-container landing-nav" aria-label="Main navigation">
+        <Link href="/" className="landing-brand" aria-label="FresCo home">
+          <span className="landing-brand-mark"><WashingMachine size={23} strokeWidth={1.8} /></span>
+          <span>Fres<span className="brand-accent">Co</span></span>
         </Link>
-
-        <div className="hidden items-center gap-10 lg:flex">
+        <div className="landing-desktop-links">
           {navLinks.map((link) => (
-            <Link
-              key={link.label}
-              href={link.href}
-              className="text-[15px] font-medium text-slate-600 transition-colors hover:text-slate-900"
-            >
-              {link.label}
-            </Link>
+            <a key={link.href} href={link.href} className="landing-nav-link" aria-current={active === link.href ? "location" : undefined}>{link.label}</a>
           ))}
         </div>
-
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-label="Toggle navigation menu"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
-        >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
-      </nav>
-
-      {open ? (
-        <div className="border-t border-slate-100 bg-white px-5 pb-6 pt-3 lg:hidden">
-          <Link
-            href="/book"
-            onClick={() => setOpen(false)}
-            className="mb-3 flex w-full items-center justify-center rounded-xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-500/25"
-          >
-            Book a Laundry Service
-          </Link>
-          <div className="flex flex-col gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.label}
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-[15px] font-medium text-slate-700 transition-colors hover:bg-brand-50"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
+        <div className="landing-nav-actions">
+          <button ref={toggleRef} type="button" onClick={() => setOpen((value) => !value)} aria-label={open ? "Close navigation menu" : "Open navigation menu"} aria-expanded={open} aria-controls="landing-mobile-menu" className="landing-menu-toggle">
+            {open ? <X size={23} /> : <Menu size={23} />}
+          </button>
         </div>
-      ) : null}
+        {open && (
+          <div id="landing-mobile-menu" className="landing-mobile-menu">
+            {navLinks.map((link) => (
+              <a key={link.href} href={link.href} onClick={() => setOpen(false)} aria-current={active === link.href ? "location" : undefined}>{link.label}</a>
+            ))}
+            <Link href="/tracking" onClick={() => setOpen(false)}>Track My Laundry</Link>
+            <Link href="/book" onClick={() => setOpen(false)} className="landing-button landing-button-primary">Book a Laundry Service</Link>
+          </div>
+        )}
+      </nav>
     </header>
   );
 }

@@ -27,7 +27,12 @@ describe("Admin payment management", () => {
 
       cy.intercept("PATCH", "/api/admin/payments/*").as("markPaid");
       cy.get('[data-cy="payments-search"]').type(order_reference);
+      cy.contains("tr", order_reference).find('button[aria-label^="View receipt "]').should("have.text", "").click();
+      cy.contains("h2", "Payment receipt").should("be.visible");
+      cy.get(".admin-transaction-receipt").should("contain", "50");
+      cy.get('[aria-label="Close payment receipt"]').click();
       cy.contains("tr", order_reference).contains("button", "Mark Paid").click();
+      cy.get('[role="dialog"]').contains("button", "Confirm payment").click();
       cy.wait("@markPaid").its("response.statusCode").should("eq", 200);
       cy.contains("Payment marked as Paid.").should("be.visible");
       cy.contains("tr", order_reference).should("contain.text", "Paid");

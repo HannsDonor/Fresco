@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import LandingReveal from "./LandingReveal";
 import { RefreshCw } from "lucide-react";
 import { reportLandingLoad, subscribeLandingRetry } from "@/lib/landingData";
 import {
@@ -58,7 +59,7 @@ function formatPrice(price: string | number): string {
 
 function SkeletonCard() {
   return (
-    <div className="rounded-3xl bg-brand-50/70 p-6 ring-1 ring-brand-100">
+    <div className="landing-service-card landing-skeleton" aria-hidden="true">
       <div className="h-14 w-14 animate-pulse rounded-2xl bg-brand-100" />
       <div className="mt-5 h-5 w-3/4 animate-pulse rounded-md bg-brand-100" />
       <div className="mt-3 space-y-2">
@@ -123,79 +124,77 @@ export default function ServicesSection() {
   }
 
   return (
-    <section id="services" className="bg-white py-20 lg:py-28">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.25em] text-brand-500">
+    <section id="services" className="landing-section" aria-labelledby="services-title" aria-busy={loading}>
+      <div className="landing-container">
+        <LandingReveal className="landing-section-heading">
+          <span className="landing-eyebrow">
             Our Services
           </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+          <h2 id="services-title">
             Everything your laundry needs
           </h2>
-          <p className="mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
+          <p>
             Professional laundry care for every type of garment — handled with
             attention and delivered with care.
           </p>
-        </div>
+        </LandingReveal>
 
         {loading ? (
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="landing-services-grid">
             {Array.from({ length: 4 }).map((_, index) => (
               <SkeletonCard key={index} />
             ))}
           </div>
         ) : error ? (
-          <div className="mt-14 rounded-3xl bg-brand-50/70 px-6 py-16 text-center ring-1 ring-brand-100">
+          <div className="landing-empty-state" role="status">
             <p className="text-base font-medium text-slate-600">
               Unable to load services at the moment.
             </p>
             <button
               type="button"
               onClick={retry}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600"
+              className="landing-button landing-button-primary mt-5"
             >
               <RefreshCw className="h-4 w-4" />
               Try Again
             </button>
           </div>
         ) : services.length === 0 ? (
-          <div className="mt-14 rounded-3xl bg-brand-50/70 px-6 py-16 text-center ring-1 ring-brand-100">
+          <div className="landing-empty-state" role="status">
             <p className="text-base font-medium text-slate-600">
               No services are currently available.
             </p>
           </div>
         ) : (
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {services.map((service) => {
+          <div className="landing-services-grid">
+            {services.map((service, index) => {
               const Icon = iconForService(service);
               return (
-                <div
+                <LandingReveal
                   key={service.service_id}
-                  className="flex h-full flex-col rounded-3xl bg-brand-50/70 p-6 shadow-sm ring-1 ring-brand-100 transition-shadow hover:shadow-lg hover:shadow-brand-500/10"
+                  delay={(index % 4) * 80}
                 >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-brand-500 shadow-sm ring-1 ring-brand-100">
-                    <Icon className="h-7 w-7" strokeWidth={2} />
-                  </div>
-
-                  <h3 className="mt-5 text-lg font-bold text-slate-900">
-                    {service.name}
-                  </h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-500">
-                    {service.description}
-                  </p>
-
-                  <div className="mt-7 flex items-center justify-between gap-3">
-                    <span className="text-[15px] font-bold text-slate-900">
-                      From {formatPrice(service.starting_price)}
-                    </span>
-                    <Link
-                      href={`/book?service_id=${service.service_id}`}
-                      className="inline-flex items-center justify-center rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600"
-                    >
-                      Book
-                    </Link>
-                  </div>
-                </div>
+                  <article className="landing-service-card">
+                    <div className="landing-service-icon">
+                      <Icon size={25} strokeWidth={1.7} />
+                    </div>
+                    <h3>{service.name}</h3>
+                    <p>{service.description}</p>
+                    <div className="landing-service-bottom">
+                      <span className="landing-service-price">
+                        <small>Starting from</small>
+                        {formatPrice(service.starting_price)}
+                      </span>
+                      <Link
+                        href={`/book?service_id=${service.service_id}`}
+                        className="landing-button landing-service-book"
+                        aria-label={`Book ${service.name}`}
+                      >
+                        Book
+                      </Link>
+                    </div>
+                  </article>
+                </LandingReveal>
               );
             })}
           </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import OrdersManager from "@/components/admin/OrdersManager";
 
 export const metadata: Metadata = {
-  title: "Orders | Fresco",
+  title: "Orders | FresCo",
 };
 
 export default async function AdminOrdersPage({

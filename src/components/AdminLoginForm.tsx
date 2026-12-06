@@ -1,19 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { User, LockKeyhole, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { AdminNotice } from "./admin/AdminUI";
+
+const subscribeHydration = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
 export default function AdminLoginForm() {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const ready = useSyncExternalStore(subscribeHydration, clientReady, serverReady);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => setReady(true), []);
+
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,17 +54,12 @@ export default function AdminLoginForm() {
   }
 
   const inputClasses =
-    "w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-12 pr-11 text-[15px] text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition-colors focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10";
+    "admin-login-input";
 
   return (
-    <form data-cy="login-form" data-ready={ready} onSubmit={handleSubmit} className="space-y-5">
+    <form data-cy="login-form" data-ready={ready} onSubmit={handleSubmit} className="admin-login-form" aria-busy={loading}>
       {error ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
-        >
-          {error}
-        </div>
+        <AdminNotice type="error">{error}</AdminNotice>
       ) : null}
 
       <div>
@@ -69,8 +69,8 @@ export default function AdminLoginForm() {
         >
           Username
         </label>
-        <div className="relative">
-          <User className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <div className="admin-login-field">
+          <User className="admin-login-field-icon" aria-hidden="true" />
           <input
             data-cy="username"
             id="username"
@@ -81,6 +81,7 @@ export default function AdminLoginForm() {
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             className={inputClasses}
+            aria-invalid={Boolean(error)}
           />
         </div>
       </div>
@@ -92,8 +93,8 @@ export default function AdminLoginForm() {
         >
           Password
         </label>
-        <div className="relative">
-          <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <div className="admin-login-field">
+          <LockKeyhole className="admin-login-field-icon" aria-hidden="true" />
           <input
             data-cy="password"
             id="password"
@@ -104,12 +105,14 @@ export default function AdminLoginForm() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             className={inputClasses}
+            aria-invalid={Boolean(error)}
           />
           <button
             type="button"
             onClick={() => setShowPassword((value) => !value)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            aria-pressed={showPassword}
+            className="admin-password-toggle"
           >
             {showPassword ? (
               <EyeOff className="h-5 w-5" />
@@ -124,7 +127,8 @@ export default function AdminLoginForm() {
         data-cy="login-button"
         type="submit"
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-4 text-base font-semibold text-white shadow-lg shadow-brand-500/25 transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-70"
+        aria-busy={loading}
+        className="admin-button admin-button-primary"
       >
         {loading ? (
           <>

@@ -1,0 +1,58 @@
+/* Scoped to the tracking search page; shared customer tokens come from booking.css. */
+.tracking-lookup .lookup-main { position: relative; z-index: 1; display: grid; flex: 1; place-items: center; padding: 48px 24px 56px; }
+.tracking-lookup .lookup-panel.booking-panel { width: 100%; max-width: 520px; padding: 0; overflow: hidden; animation: lookup-enter 280ms ease both; }
+.tracking-lookup .lookup-content { padding: 32px 36px 27px; transition: opacity 220ms ease, translate 220ms ease; }
+.tracking-lookup .lookup-radar { position: relative; width: 78px; height: 78px; margin: 0 auto 22px; padding: 7px; border: 1px solid var(--booking-line); border-radius: 50%; background: #edf8ff; color: var(--booking-blue); }
+.tracking-lookup .lookup-radar svg { display: block; width: 100%; height: 100%; }
+.tracking-lookup .lookup-radar-sweep { transform-origin: 32px 32px; transform: rotate(-45deg); animation: lookup-scan 2600ms ease-in-out 2; }
+.tracking-lookup .lookup-radar-dot { fill: currentColor; stroke: #edf8ff; stroke-width: 2px; }
+.tracking-lookup .lookup-intro { text-align: center; }
+.tracking-lookup .lookup-intro h1 { color: var(--booking-ink); font-size: 1.875rem; line-height: 1.3; font-weight: 600; letter-spacing: -.025em; }
+.tracking-lookup .lookup-intro p { max-width: 390px; margin: 12px auto 0; color: var(--booking-muted); font-size: .9375rem; }
+.tracking-lookup .lookup-form { margin-top: 26px; }
+.tracking-lookup .lookup-form label { display: block; margin-bottom: 9px; font-size: .875rem; }
+.tracking-lookup .lookup-input-wrap { position: relative; }
+.tracking-lookup .lookup-input-wrap > svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #7a8c98; transition: color 220ms; }
+.tracking-lookup .lookup-input-wrap:focus-within > svg { color: var(--booking-blue); }
+.tracking-lookup .lookup-input { display: block; width: 100%; min-width: 0; height: 54px; padding: 13px 15px 13px 46px; font-weight: 500; letter-spacing: .045em; }
+.tracking-lookup .lookup-input::placeholder { font-weight: 400; letter-spacing: 0; }
+.tracking-lookup .lookup-hint { margin-top: 8px; color: var(--booking-muted); font-size: .8125rem; }
+.tracking-lookup .lookup-error.booking-error { display: flex; align-items: start; gap: 7px; margin-top: 12px; padding: 10px 12px; border: 1px solid #efcfd3; border-radius: 8px; background: #fff2f3; }
+.tracking-lookup .lookup-error svg { flex-shrink: 0; margin-top: 2px; }
+.tracking-lookup .lookup-submit { width: 100%; margin-top: 20px; min-height: 52px; }
+.tracking-lookup .lookup-submit > span { animation: lookup-message 200ms ease both; }
+.tracking-lookup .lookup-loader { animation: lookup-loading 900ms linear infinite; }
+.tracking-lookup .lookup-account-note { margin-top: 14px; color: var(--booking-muted); font-size: .8125rem; text-align: center; }
+.tracking-lookup .lookup-history { display: flex; align-items: center; gap: 13px; padding: 20px 28px; border-top: 1px dashed #bfd9e8; background: #f0f9ff; color: var(--booking-ink); transition: background 220ms, color 220ms; }
+.tracking-lookup .lookup-history-icon { display: grid; flex-shrink: 0; place-items: center; width: 38px; height: 38px; border: 1px solid var(--booking-line); border-radius: 8px; background: #fff; color: var(--booking-blue); }
+.tracking-lookup .lookup-history-copy { min-width: 0; flex: 1; font-size: .8125rem; font-weight: 500; }
+.tracking-lookup .lookup-history-copy > span { display: block; margin-top: 3px; color: var(--booking-blue); font-size: .875rem; font-weight: 600; letter-spacing: .03em; overflow-wrap: anywhere; }
+.tracking-lookup .lookup-history-arrow { flex-shrink: 0; color: var(--booking-blue); transition: translate 220ms; }
+.tracking-lookup .lookup-history:hover { background: #edf8ff; color: var(--booking-blue); }
+.tracking-lookup .lookup-history:focus-visible { outline-offset: -4px; }
+.tracking-lookup .lookup-history:hover .lookup-history-arrow { translate: 3px 0; }
+.tracking-lookup .lookup-panel[data-submitting="true"] .lookup-content { opacity: .8; translate: 0 -2px; }
+@keyframes lookup-enter { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes lookup-message { from { opacity: 0; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
+@keyframes lookup-scan { from { transform: rotate(-45deg); } to { transform: rotate(315deg); } }
+@keyframes lookup-loading { to { transform: rotate(360deg); } }
+@media (max-width: 639px) {
+  .tracking-lookup .lookup-main { padding: 32px 16px 40px; }
+  .tracking-lookup .lookup-content { padding: 28px 24px 24px; }
+  .tracking-lookup .lookup-intro h1 { font-size: 1.625rem; }
+  .tracking-lookup .lookup-intro p { font-size: .875rem; }
+  .tracking-lookup .lookup-radar { width: 72px; height: 72px; margin-bottom: 20px; }
+  .tracking-lookup .lookup-history { gap: 11px; padding: 18px 22px; }
+}
+@media (max-width: 359px) {
+  .tracking-lookup .lookup-main { padding-inline: 12px; }
+  .tracking-lookup .lookup-content { padding-inline: 20px; }
+  .tracking-lookup .lookup-history { padding-inline: 18px; gap: 9px; }
+  .tracking-lookup .lookup-history-arrow { display: none; }
+}
+@media (max-height: 700px) and (min-width: 640px) {
+  .tracking-lookup .lookup-main { padding-block: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tracking-lookup *, .tracking-lookup *::before, .tracking-lookup *::after { animation: none !important; transition: none !important; }
+}

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import { getSession } from "@/lib/auth";
+import { bookingFont } from "@/lib/bookingFont";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +11,5 @@ export default async function AdminPanelLayout({ children }: { children: React.R
     redirect("/admin/login");
   }
 
-  return <AdminShell adminName={session.name}>{children}</AdminShell>;
+  return <div className={bookingFont.className}><AdminShell adminName={session.name}>{children}</AdminShell></div>;
 }

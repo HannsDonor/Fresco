@@ -7,7 +7,8 @@ import {
   LOAD_TYPES,
   PAYMENT_METHODS,
 } from "@/lib/constants";
-import { isDeliveryFulfillment } from "@/lib/fulfillment";
+import { getBookingTotal, isDeliveryFulfillment } from "@/lib/fulfillment";
+import { getShopDate, hasPickupLeadTime, PICKUP_LEAD_TIME_MESSAGE } from "@/lib/pickupSchedule";
 
 export const dynamic = "force-dynamic";
 
@@ -102,21 +103,28 @@ export async function POST(request: Request) {
 
   const pickupDate = typeof body?.pickup_date === "string" ? body.pickup_date : "";
   const pickupTime = typeof body?.pickup_time === "string" ? body.pickup_time : "";
-  if (!DATE_PATTERN.test(pickupDate) || !TIME_PATTERN.test(pickupTime)) {
+  const chosenDate = new Date(`${pickupDate}T00:00:00Z`);
+  if (
+    !DATE_PATTERN.test(pickupDate) ||
+    !TIME_PATTERN.test(pickupTime) ||
+    Number.isNaN(chosenDate.getTime()) ||
+    chosenDate.toISOString().slice(0, 10) !== pickupDate
+  ) {
     return NextResponse.json(
       { success: false, error: "Please provide a valid pickup date and time." },
       { status: 400 }
     );
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const chosenDate = new Date(`${pickupDate}T00:00:00`);
-  if (chosenDate < today) {
+  const now = new Date();
+  if (pickupDate < getShopDate(now)) {
     return NextResponse.json(
       { success: false, error: "Pickup date cannot be in the past." },
       { status: 400 }
     );
+  }
+  if (!hasPickupLeadTime(pickupDate, pickupTime, now)) {
+    return NextResponse.json({ success: false, error: PICKUP_LEAD_TIME_MESSAGE }, { status: 400 });
   }
 
   const connection = await pool.getConnection();
@@ -140,7 +148,7 @@ export async function POST(request: Request) {
     }
 
     const service = serviceRows[0];
-    const totalAmount = Number(service.starting_price);
+    const totalAmount = getBookingTotal(service.starting_price, fulfillmentMethod);
 
     const [customerResult] = await connection.execute<ResultSetHeader>(
       "INSERT INTO customers (name, phone, address) VALUES (?, ?, ?)",

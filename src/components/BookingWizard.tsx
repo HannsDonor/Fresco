@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,6 +10,8 @@ import {
   BedDouble,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
   Cloud,
   Clock,
   Copy,
@@ -33,7 +35,8 @@ import {
   LOAD_TYPE_LABELS,
   PAYMENT_METHODS,
 } from "@/lib/constants";
-import { isDeliveryFulfillment, paymentDescription } from "@/lib/fulfillment";
+import { getBookingTotal, getDeliveryFee, isDeliveryFulfillment, paymentDescription } from "@/lib/fulfillment";
+import { getShopDate, hasPickupLeadTime, PICKUP_LEAD_TIME_MESSAGE } from "@/lib/pickupSchedule";
 import BookingHeader from "./BookingHeader";
 import LaundryLoadArt from "./LaundryLoadArt";
 import "@/app/booking.css";
@@ -181,11 +184,91 @@ function toTimeValue(minutes: number): string {
 }
 
 function timeValueToLabel(value: string): string {
-  const [h, m] = value.split(":");
-  let hour = Number(h);
+  const [h, minutes] = value.split(":");
+  const hour = Number(h);
   const period = hour >= 12 ? "PM" : "AM";
-  hour = hour % 12 || 12;
-  return m === "00" ? `${hour} ${period}` : `${hour}:${m} ${period}`;
+  return `${hour % 12 || 12}:${minutes} ${period}`;
+}
+
+function PickupTimePicker({ slots, value, onChange }: {
+  slots: string[];
+  value: string;
+  onChange: (time: string) => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const selectedIndex = slots.indexOf(value);
+
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (element && Math.round(element.scrollTop / element.clientHeight) !== selectedIndex) {
+      element.scrollTop = selectedIndex * element.clientHeight;
+    }
+  }, [selectedIndex]);
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowUp": nextIndex = selectedIndex - 1; break;
+      case "ArrowDown": nextIndex = selectedIndex + 1; break;
+      case "Home": nextIndex = 0; break;
+      case "End": nextIndex = slots.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    if (slots[nextIndex] && nextIndex !== selectedIndex) onChange(slots[nextIndex]);
+  }
+
+  const arrowClasses =
+    "grid h-12 w-12 place-items-center rounded-xl border border-slate-200 bg-white text-brand-500 enabled:cursor-pointer enabled:hover:bg-brand-50 disabled:bg-slate-50 disabled:text-slate-400";
+
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+      <button
+        type="button"
+        aria-label="Earlier pickup time"
+        className={arrowClasses}
+        disabled={selectedIndex === 0}
+        onClick={() => onChange(slots[selectedIndex - 1])}
+      >
+        <ChevronUp aria-hidden="true" size={20} />
+      </button>
+      <div
+        ref={list}
+        role="listbox"
+        aria-labelledby="pickup-time-label"
+        aria-activedescendant={`pickup-time-option-${value}`}
+        tabIndex={0}
+        data-cy="pickup-time-picker"
+        className="h-12 snap-y snap-mandatory overflow-y-auto overscroll-y-contain rounded-xl bg-brand-50 text-center text-brand-800 [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 [&::-webkit-scrollbar]:hidden"
+        onKeyDown={handleKeyDown}
+        onScroll={({ currentTarget }) => {
+          const snappedIndex = Math.round(currentTarget.scrollTop / currentTarget.clientHeight);
+          if (slots[snappedIndex] && snappedIndex !== selectedIndex) onChange(slots[snappedIndex]);
+        }}
+      >
+        {slots.map((time) => (
+          <div
+            key={time}
+            id={`pickup-time-option-${time}`}
+            role="option"
+            aria-selected={time === value}
+            className="grid h-12 snap-start snap-always select-none place-items-center font-semibold tabular-nums"
+          >
+            {timeValueToLabel(time)}
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-label="Later pickup time"
+        className={arrowClasses}
+        disabled={selectedIndex === slots.length - 1}
+        onClick={() => onChange(slots[selectedIndex + 1])}
+      >
+        <ChevronDown aria-hidden="true" size={20} />
+      </button>
+    </div>
+  );
 }
 
 function formatPickupDisplay(date: string, time: string): string {
@@ -228,6 +311,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
   const router = useRouter();
 
   const [step, setStep] = useState(1);
+  const [pickupClock, setPickupClock] = useState(() => new Date());
   const [direction, setDirection] = useState("forward");
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const navigationPending = useRef(false);
@@ -265,6 +349,18 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
       });
     });
     return () => window.cancelAnimationFrame(frame);
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== 3) return;
+
+    const refreshClock = () => setPickupClock(new Date());
+    const initialRefresh = window.setTimeout(refreshClock, 0);
+    const interval = window.setInterval(refreshClock, 1000);
+    return () => {
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(interval);
+    };
   }, [step]);
 
   useEffect(() => {
@@ -358,6 +454,10 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     () => services.find((service) => service.service_id === form.serviceId) ?? null,
     [services, form.serviceId]
   );
+  const deliveryFee = getDeliveryFee(form.fulfillmentMethod);
+  const estimatedTotal = selectedService
+    ? getBookingTotal(selectedService.starting_price, form.fulfillmentMethod)
+    : null;
 
   const timeSlots = useMemo(() => {
     if (!form.pickupDate) return [];
@@ -388,21 +488,29 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     return slots;
   }, [form.pickupDate, shop]);
 
-  const today = useMemo(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-      now.getDate()
-    ).padStart(2, "0")}`;
-  }, []);
+  const today = getShopDate(pickupClock);
+  const availableTimes = timeSlots.filter((time) => hasPickupLeadTime(form.pickupDate, time, pickupClock));
+  const pickerTime = availableTimes.includes(form.pickupTime) ? form.pickupTime : (availableTimes[0] ?? "");
 
   function setField(field: keyof BookingForm, value: string | number) {
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === "pickupDate" ? { pickupTime: "" } : {}),
+    }));
     setErrors((current) => {
-      if (!current[field]) return current;
+      if (!current[field] && !(field === "pickupDate" && current.pickupTime)) return current;
       const next = { ...current };
       delete next[field];
+      if (field === "pickupDate") delete next.pickupTime;
       return next;
     });
+  }
+
+  function selectPickupTime(time: string) {
+    const now = new Date();
+    if (hasPickupLeadTime(form.pickupDate, time, now)) setField("pickupTime", time);
+    else setPickupClock(now);
   }
 
   const gcashNumber = shop?.gcash_number?.trim() || DEFAULT_GCASH_NUMBER;
@@ -418,7 +526,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     }
   }
 
-  function validateStep(current: number): boolean {
+  function validateStep(current: number, pickupTime = form.pickupTime): boolean {
     const next: Record<string, string> = {};
 
     if (current === 1) {
@@ -437,12 +545,18 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     }
 
     if (current === 3) {
+      const now = new Date();
       if (!form.fulfillmentMethod)
         next.fulfillmentMethod = "Please choose a fulfillment method.";
       if (!form.paymentMethod) next.paymentMethod = "Please select a payment method.";
       if (!form.pickupDate) next.pickupDate = "Please choose a pickup date.";
-      else if (form.pickupDate < today) next.pickupDate = "Pickup date cannot be in the past.";
-      if (!form.pickupTime) next.pickupTime = "Please choose a pickup time.";
+      else if (form.pickupDate < getShopDate(now))
+        next.pickupDate = "Pickup date cannot be in the past.";
+      if (!pickupTime) next.pickupTime = "Please choose a pickup time.";
+      else if (!hasPickupLeadTime(form.pickupDate, pickupTime, now))
+        next.pickupTime = PICKUP_LEAD_TIME_MESSAGE;
+      else if (!timeSlots.includes(pickupTime))
+        next.pickupTime = "Please choose an available pickup time.";
     }
 
     setErrors(next);
@@ -451,7 +565,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
 
   function continueStep() {
     blurActiveElement();
-    if (validateStep(step)) {
+    if (validateStep(step, pickerTime)) {
+      if (step === 3) setField("pickupTime", pickerTime);
       setDirection("forward");
       navigationPending.current = true;
       setStep((value) => Math.min(value + 1, 4));
@@ -741,6 +856,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   <div className="grid grid-cols-2 gap-3">
                     {FULFILLMENT_METHODS.map((method) => {
                       const selected = form.fulfillmentMethod === method;
+                      const fee = getDeliveryFee(method);
                       return (
                         <button
                           data-cy={`fulfillment-${method}`}
@@ -762,6 +878,11 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                           >
                             {FULFILLMENT_METHOD_LABELS[method]}
                           </span>
+                          {fee > 0 ? (
+                            <span className="mt-1 block text-xs font-semibold">
+                              +{formatCurrency(fee)} delivery fee
+                            </span>
+                          ) : null}
                         </button>
                       );
                     })}
@@ -779,7 +900,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   <div className="relative">
                     <CalendarDays className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                     <input
-                    data-cy="pickup-date"
+                      data-cy="pickup-date"
                       id="pickupDate"
                       type="date"
                       min={today}
@@ -793,39 +914,32 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   ) : null}
                 </div>
 
-                <div>
-                  <span className={labelClasses}>
+                <div role="group" aria-labelledby="pickup-time-label">
+                  <span id="pickup-time-label" className={labelClasses}>
                     Preferred Pickup Time <span className="text-red-500">*</span>
                   </span>
-                  <div className="flex max-h-64 flex-wrap gap-2 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
-                    {timeSlots.length > 0 ? (
-                      timeSlots.map((slot) => {
-                        const selected = form.pickupTime === slot;
-                        return (
-                          <button
-                        data-cy="pickup-time-slot"
-                            key={slot}
-                            type="button"
-                            onClick={() => setField("pickupTime", slot)}
-                            aria-pressed={selected}
-                            className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-                              selected
-                                ? "bg-brand-500 text-white shadow-md shadow-brand-500/25"
-                                : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
-                            }`}
-                          >
-                            {timeValueToLabel(slot)}
-                          </button>
-                        );
-                      })
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
+                    {pickerTime ? (
+                      <>
+                        <PickupTimePicker key={form.pickupDate} slots={availableTimes} value={pickerTime} onChange={selectPickupTime} />
+                        <p className="mt-2 text-center text-xs text-slate-600">Swipe or scroll to change the time.</p>
+                      </>
                     ) : (
                       <p className="px-2 py-2 text-sm text-slate-500">
-                        {form.pickupDate
-                          ? "The shop is closed on this day. Please choose another date."
+                        {form.pickupDate ? "No pickup times are available. Please choose another date."
                           : "Choose a pickup date to see available times."}
                       </p>
                     )}
                   </div>
+                  {form.pickupTime && pickerTime && form.pickupTime !== pickerTime ? (
+                    <p role="status" className="mt-1.5 text-sm text-slate-600">
+                      Your previous pickup time is no longer available.
+                    </p>
+                  ) : form.pickupDate === today && pickerTime ? (
+                    <p className="mt-1.5 text-sm text-slate-600">
+                      Same-day pickups require at least one hour of notice.
+                    </p>
+                  ) : null}
                   {errors.pickupTime ? (
                     <p className="mt-1.5 text-sm font-medium text-red-600">{errors.pickupTime}</p>
                   ) : null}
@@ -905,9 +1019,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                             Amount to send
                           </span>
                           <span className="text-xl font-extrabold text-brand-600">
-                            {selectedService
-                              ? formatCurrency(selectedService.starting_price)
-                              : "—"}
+                            {estimatedTotal !== null ? formatCurrency(estimatedTotal) : "—"}
                           </span>
                         </div>
                         <p className="mt-1.5 text-xs font-medium text-brand-700">
@@ -991,6 +1103,9 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                       value={form.paymentMethod || "—"}
                       description={paymentDescription(form.paymentMethod, form.fulfillmentMethod)}
                     />
+                    {deliveryFee > 0 ? (
+                      <ReviewRow label="Delivery Fee" value={formatCurrency(deliveryFee)} />
+                    ) : null}
                     <ReviewRow
                       label="Date & Time"
                       value={
@@ -1005,7 +1120,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                 <div className="booking-estimate">
                   <span>Estimated Total</span>
                   <strong>
-                    {selectedService ? formatCurrency(selectedService.starting_price) : "—"}
+                    {estimatedTotal !== null ? formatCurrency(estimatedTotal) : "—"}
                   </strong>
                 </div>
                 <p className="booking-price-disclaimer">

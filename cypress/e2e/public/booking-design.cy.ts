@@ -39,7 +39,7 @@ function pickupStep(payment = "Cash") {
   cy.get('[data-cy="fulfillment-Pickup"]').click();
   cy.get(`[data-cy="payment-${payment}"]`).click();
   cy.get('[data-cy="pickup-date"]').type(futureDate());
-  cy.get('[data-cy="pickup-time-slot"]').first().click();
+  cy.get('[data-cy="pickup-time-picker"] [aria-selected="true"]').should("be.visible");
 }
 
 function checkResponsive(name: string) {
@@ -95,6 +95,7 @@ describe("Booking design and interaction", () => {
     cy.get("h1").should("be.focused");
     laundryStep();
     pickupStep("GCash");
+    cy.get('button[aria-label="Later pickup time"]').click();
     cy.contains("button", "Back").click();
     cy.get('[data-cy="service-option"]').first().should("have.attr", "aria-pressed", "true");
     cy.get('[data-cy="load-type-Medium"]').should("have.attr", "aria-pressed", "true");
@@ -110,7 +111,7 @@ describe("Booking design and interaction", () => {
     cy.get('[data-cy="booking-wizard"][data-ready="true"]').should("have.attr", "data-step", "3");
     cy.get('[data-cy="payment-GCash"]').should("have.attr", "aria-pressed", "true");
     cy.get('[data-cy="pickup-date"]').should("have.value", futureDate());
-    cy.get('[data-cy="pickup-time-slot"]').first().should("have.attr", "aria-pressed", "true");
+    cy.get('[data-cy="pickup-time-picker"] [aria-selected="true"]').should("have.text", "8:30 AM").and("be.visible");
     cy.get('img[alt="GCash QR code"]').should("be.visible");
     cy.get('button[aria-label="View GCash QR code"]').click();
     cy.get('[role="dialog"]').should("be.visible");

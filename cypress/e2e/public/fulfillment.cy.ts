@@ -23,14 +23,15 @@ describe("Fulfillment and payment consistency", () => {
         const description = payment === "Cash" ? expectedCash : "Send payment via GCash";
         const readyStatus = delivery ? "Ready for Delivery" : "Ready for Pickup";
         const terminalStatus = delivery ? "Delivered" : "Completed";
-        let servicePrice: number;
+        let expectedTotal: number;
 
         cy.intercept("GET", "/api/services").as("services");
         cy.intercept("GET", "/api/shop-information").as("shop");
         cy.intercept("POST", "/api/orders").as("createOrder");
         cy.visit("/book");
         cy.wait("@services").then(({ response }) => {
-          servicePrice = Number(response?.body.services[0].starting_price);
+          const servicePrice = Number(response?.body.services[0].starting_price);
+          expectedTotal = delivery ? Number((servicePrice + 25).toFixed(2)) : servicePrice;
         });
         cy.wait("@shop");
         cy.get('[data-cy="booking-wizard"][data-ready="true"]').should("be.visible");
@@ -54,6 +55,7 @@ describe("Fulfillment and payment consistency", () => {
         if (payment === "GCash") {
           cy.get('img[alt="GCash QR code"]').should("be.visible");
           cy.contains("Based on the starting price.").should("be.visible");
+          cy.then(() => cy.contains("Amount to send").parent().should("contain", currency(expectedTotal)));
           cy.get(`[data-cy="fulfillment-${delivery ? "Pickup" : "Pickup & Deliver"}"]`).click();
           cy.get(`[data-cy="fulfillment-${fulfillment}"]`).click();
           cy.get('[data-cy="payment-GCash"]').should("have.attr", "aria-pressed", "true");
@@ -61,11 +63,11 @@ describe("Fulfillment and payment consistency", () => {
           cy.contains(delivery ? "The rider or shop will confirm your payment." : "The shop will confirm your payment.").should("be.visible");
         }
         cy.get('[data-cy="pickup-date"]').type(futureDate());
-        cy.get('[data-cy="pickup-time-slot"]').first().click();
+        cy.get('[data-cy="pickup-time-picker"] [aria-selected="true"]').should("be.visible");
         cy.get('[data-cy="booking-continue"]').click();
         cy.contains("dt", /^Method$/).parent().should("contain", fulfillment);
         cy.contains("dt", /^Payment Method$/).parent().should("contain", payment).and("contain", description);
-        cy.then(() => cy.get(".booking-estimate").should("contain", currency(servicePrice)));
+        cy.then(() => cy.get(".booking-estimate").should("contain", currency(expectedTotal)));
 
         // Revisit the step and toggle again to catch stale review or saved-form details.
         cy.contains("button", "Back").click();
@@ -85,18 +87,18 @@ describe("Fulfillment and payment consistency", () => {
           const order = response!.body;
           expect(request.body.fulfillment_method).to.eq(fulfillment);
           expect(request.body.requested_payment_method).to.eq(payment);
-          expect(Number(order.total_amount)).to.eq(servicePrice);
+          expect(Number(order.total_amount)).to.eq(expectedTotal);
           cy.task("testBookingFulfillment", order.order_id).then((record) => {
             const stored = record as Record<string, unknown>;
             expect(stored.fulfillment_method).to.eq(fulfillment);
             expect(stored.requested_payment_method).to.eq(payment);
             expect(stored.delivery_address).to.eq(delivery ? address : null);
-            expect(Number(stored.total_amount)).to.eq(servicePrice);
+            expect(Number(stored.total_amount)).to.eq(expectedTotal);
           });
           cy.contains("h1", "Laundry Request Submitted!").should("be.visible");
-          cy.get(".booking-confirmation-details").should("contain", fulfillment).and("contain", description).and("contain", currency(servicePrice));
+          cy.get(".booking-confirmation-details").should("contain", fulfillment).and("contain", description).and("contain", currency(expectedTotal));
           cy.get(`a[href="/track/${order.tracking_token}"]`).click();
-          cy.get('[data-cy="tracking-view"][data-ready="true"]').should("contain", description).and("contain", fulfillment).and("contain", currency(servicePrice));
+          cy.get('[data-cy="tracking-view"][data-ready="true"]').should("contain", description).and("contain", fulfillment).and("contain", currency(expectedTotal));
 
           cy.loginAsAdmin();
           cy.request("PATCH", `/api/admin/orders/${order.order_id}`, { order_status: "Accepted", allow_capacity_override: true }).its("status").should("eq", 200);
@@ -119,8 +121,8 @@ describe("Fulfillment and payment consistency", () => {
             expect(body.order.order_status).to.eq("Accepted");
             expect(body.order.requested_payment_method).to.eq(payment);
             expect(body.order.payment_method).to.eq(payment);
-            expect(Number(body.order.total_amount)).to.eq(servicePrice);
-            expect(Number(body.order.payments[0].amount)).to.eq(servicePrice);
+            expect(Number(body.order.total_amount)).to.eq(expectedTotal);
+            expect(Number(body.order.payments[0].amount)).to.eq(expectedTotal);
             const recordedStatuses = body.order.timeline.map((entry: { status: string }) => entry.status);
             incompatibleStatuses.forEach((status) => expect(recordedStatuses).not.to.include(status));
           });
@@ -132,7 +134,7 @@ describe("Fulfillment and payment consistency", () => {
             expect(body.order.fulfillment_method).to.eq(fulfillment);
             expect(body.order.payment_method).to.eq(payment);
             expect(body.order.order_status).to.eq(terminalStatus);
-            expect(Number(body.order.total_amount)).to.eq(servicePrice);
+            expect(Number(body.order.total_amount)).to.eq(expectedTotal);
           });
           cy.visit(`/track/${order.tracking_token}`);
           cy.contains(description).should("be.visible");

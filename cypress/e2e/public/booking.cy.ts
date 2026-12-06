@@ -45,7 +45,7 @@ describe("Laundry booking", () => {
     cy.get('[data-cy="fulfillment-Pickup"]').click();
     cy.get('[data-cy="payment-Cash"]').click();
     cy.get('[data-cy="pickup-date"]').clear().type(futureDate(2));
-    cy.get('[data-cy="pickup-time-slot"]').first().click();
+    cy.get('[data-cy="pickup-time-picker"] [aria-selected="true"]').should("be.visible");
     cy.get('[data-cy="booking-continue"]').click();
 
     cy.contains("h1", "Review Your Order").should("be.visible");

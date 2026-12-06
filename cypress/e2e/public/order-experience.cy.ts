@@ -27,7 +27,7 @@ function responsiveScreenshots(page: string, suffix = "") {
     cy.viewport(width, 900);
     cy.document().should((doc) => {
       expect(doc.documentElement.scrollWidth, `${page} width ${width}`).to.be.at.most(width);
-      doc.querySelectorAll(".order-paper, .order-tracking-code, .order-tracking-heading").forEach((element) => {
+      doc.querySelectorAll(".order-paper, .order-tracking-code, .order-tracking-heading, .order-summary-dialog[open]").forEach((element) => {
         const bounds = element.getBoundingClientRect();
         expect(bounds.left).to.be.at.least(0);
         expect(bounds.right).to.be.at.most(width);
@@ -42,11 +42,11 @@ function responsiveScreenshots(page: string, suffix = "") {
       });
     });
     if (page === "tracking") {
-      cy.get(".order-tracking-layout").should(($layout) => {
-        const timeline = $layout[0].children[0].getBoundingClientRect();
-        const summary = $layout[0].children[1].getBoundingClientRect();
-        if (width < 768) expect(timeline.bottom).to.be.lessThan(summary.top);
-        else expect(timeline.right).to.be.lessThan(summary.left);
+      cy.get(".order-summary-dialog[open]").should(($dialog) => {
+        const summary = $dialog[0].getBoundingClientRect();
+        expect(summary.top).to.be.greaterThan(0);
+        expect(summary.bottom).to.be.lessThan(900);
+        expect(summary.left + summary.width / 2).to.be.closeTo($dialog[0].ownerDocument.documentElement.clientWidth / 2, 2);
       });
     }
   });
@@ -114,30 +114,40 @@ describe("Confirmation receipt and order tracking experience", () => {
   });
 
   it("preserves the exact 30-second polling interval and animates only changed elements", () => {
+    let poll = 0;
     let calls = 0;
+    let initialCalls = 0;
     let header: HTMLElement;
     let entranceStart: Animation["startTime"] | undefined;
-    cy.clock(Date.now(), ["setInterval"]);
+    cy.clock(Date.now(), ["setInterval", "clearInterval"]);
     cy.intercept("GET", `**/api/tracking/${token}`, (request) => {
       calls += 1;
-      if (calls === 4) { request.reply({ statusCode: 503, body: { success: false } }); return; }
-      const status = calls === 1 ? "Pending" : calls < 5 ? "Accepted" : "In Progress";
+      request.alias = `poll-${poll}`;
+      if (poll === 3) { request.reply({ statusCode: 503, body: { success: false } }); return; }
+      const status = poll === 0 ? "Pending" : poll < 4 ? "Accepted" : "In Progress";
       request.reply({ body: { success: true, order: { ...order, order_status: status, timeline: [
         ...order.timeline,
-        ...(calls > 1 ? [{ status_id: 2, status: "Accepted", note: "Accepted by the shop.", updated_at: "2026-12-01T01:30:00.000Z" }] : []),
+        ...(poll > 0 ? [{ status_id: 2, status: "Accepted", note: "Accepted by the shop.", updated_at: "2026-12-01T01:30:00.000Z" }] : []),
       ] } } });
-    }).as("poll");
+    });
+
+    function advancePoll(number: number, elapsed = 30_000) {
+      cy.then(() => { poll = number; });
+      cy.tick(elapsed);
+      cy.wait(`@poll-${number}`);
+    }
+
     cy.visit(`/track/${token}`);
-    cy.wait("@poll");
+    cy.wait("@poll-0");
     cy.contains("h1", "Pending").should("be.visible");
     cy.get(".order-tracking-heading").then(($heading) => {
       header = $heading[0]; entranceStart = header.getAnimations()[0]?.startTime;
+      initialCalls = calls;
     });
     cy.tick(29_999);
-    cy.then(() => expect(calls).to.eq(1));
+    cy.then(() => expect(calls).to.eq(initialCalls));
     cy.contains("h1", "Pending").should("be.visible");
-    cy.tick(1);
-    cy.wait("@poll");
+    advancePoll(1, 1);
     cy.contains("h1", "Accepted").should("be.visible");
     cy.get('.order-timeline [aria-current="step"]').should("contain", "Order Confirmed").and("contain", "Accepted by the shop.");
     cy.get('.order-timeline [data-filled="true"]').should("have.length", 1);
@@ -146,15 +156,16 @@ describe("Confirmation receipt and order tracking experience", () => {
       expect($heading[0]).to.equal(header);
       expect(header.getAnimations()[0]?.startTime).to.equal(entranceStart);
     });
-    cy.tick(30_000); cy.wait("@poll");
+    advancePoll(2);
     cy.contains("h1", "Accepted").should("be.visible");
     cy.get(".order-tracking-heading").should(($heading) => expect($heading[0]).to.equal(header));
-    cy.tick(30_000); cy.wait("@poll");
+    advancePoll(3);
     cy.contains("h1", "Accepted").should("be.visible");
-    cy.tick(30_000); cy.wait("@poll");
+    advancePoll(4);
     cy.contains("h1", "In Progress").should("be.visible");
     cy.get('.order-timeline [aria-current="step"]').should("contain", "Cleaning in Progress");
     cy.get('.order-timeline [data-filled="true"]').should("have.length", 2);
+    cy.get(".order-current-status p").should("not.exist");
     cy.contains("This page updates automatically every 30 seconds.").should("not.exist");
     cy.get('[data-cy="tracking-view"]').should("not.contain", "rider").and("not.contain", "Ready for Delivery");
   });
@@ -163,11 +174,15 @@ describe("Confirmation receipt and order tracking experience", () => {
     respond({ ...order, fulfillment_method: "Pickup & Deliver", payment_method: "GCash", order_status: "Ready for Delivery" });
     cy.visit(`/track/${token}`); cy.wait("@receiptOrder");
     cy.contains("h1", "Ready for Delivery").should("be.visible");
+    cy.get(".order-summary-dialog").should("not.be.visible");
+    cy.contains("button", "Show order summary").click();
     cy.get(".order-receipt").should("contain", "Pickup & Deliver").and("contain", "Send payment via GCash");
     cy.get(".order-timeline").should("contain", "Delivered").and("not.contain", "Ready for Pickup");
     cy.get('.order-timeline [aria-current="step"]').should("contain", "Ready for Delivery");
     cy.get(".order-amount-block").should("contain", "Order Total").and("contain", "₱120.50").and("not.contain", "Final Total");
     responsiveScreenshots("tracking");
+    cy.get('button[aria-label="Close order summary"]').click();
+    cy.get(".order-summary-dialog").should("not.be.visible");
     cy.visit(`/confirmation?token=${token}`); cy.wait("@receiptOrder");
     cy.get(".order-status-badge").should("have.text", "Ready for Delivery");
     cy.contains("awaiting the shop's review").should("not.exist");
@@ -175,15 +190,16 @@ describe("Confirmation receipt and order tracking experience", () => {
 
   ["Cancelled", "Rejected"].forEach((status) => {
     it(`shows the actual ${status.toLowerCase()} record without marking later stages as current`, () => {
-      respond({ ...order, order_status: status, timeline: [...order.timeline,
+      const stoppedToken = `${token}-${status.toUpperCase()}`;
+      respond({ ...order, tracking_token: stoppedToken, order_status: status, timeline: [...order.timeline,
         { status_id: 2, status, note: "Please contact the shop about this request.", updated_at: "2026-12-01T02:00:00.000Z" },
       ] });
-      cy.visit(`/track/${token}`); cy.wait("@receiptOrder");
+      cy.visit(`/track/${stoppedToken}`); cy.wait("@receiptOrder");
       cy.contains("h1", status).should("be.visible");
       cy.get(".order-current-status").should("have.attr", "data-tone", "danger");
       cy.get('.order-timeline [aria-current="step"]').should("not.exist");
       cy.get('.order-timeline [data-state="complete"]').should("have.length", 1);
-      cy.get(".order-stopped-note").should("contain", status).and("contain", "Please contact the shop about this request.");
+      cy.get(".order-stopped-note").should("contain", "Please contact the shop about this request.");
       cy.get(".order-stopped-note time").should("have.attr", "datetime", "2026-12-01T02:00:00.000Z");
     });
   });
@@ -197,10 +213,9 @@ describe("Confirmation receipt and order tracking experience", () => {
     cy.get(".order-enter, .order-success-mark").should("have.css", "animation-name", "none");
     cy.visit(`/track/${longToken}`); cy.wait("@receiptOrder");
     cy.get(".order-page").should(($page) => expect(getComputedStyle($page[0]).fontFamily).to.match(/poppins/i));
+    cy.contains("button", "Show order summary").click();
     responsiveScreenshots("tracking", "-long");
     cy.get(".order-enter").should("have.css", "animation-name", "none");
-    cy.get('.order-stage-marker[data-pulse="true"]').should(($marker) => {
-      expect(getComputedStyle($marker[0], "::after").animationName).to.eq("none");
-    });
+    cy.get('.order-timeline [aria-current="step"] .order-stage-marker').should("have.css", "animation-name", "none");
   });
 });

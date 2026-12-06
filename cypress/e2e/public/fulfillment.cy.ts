@@ -98,6 +98,7 @@ describe("Fulfillment and payment consistency", () => {
           cy.contains("h1", "Laundry Request Submitted!").should("be.visible");
           cy.get(".booking-confirmation-details").should("contain", fulfillment).and("contain", description).and("contain", currency(expectedTotal));
           cy.get(`a[href="/track/${order.tracking_token}"]`).click();
+          cy.contains("button", "Show order summary").click();
           cy.get('[data-cy="tracking-view"][data-ready="true"]').should("contain", description).and("contain", fulfillment).and("contain", currency(expectedTotal));
 
           cy.loginAsAdmin();
@@ -137,8 +138,10 @@ describe("Fulfillment and payment consistency", () => {
             expect(Number(body.order.total_amount)).to.eq(expectedTotal);
           });
           cy.visit(`/track/${order.tracking_token}`);
+          cy.contains("h1", terminalStatus).should("be.visible");
+          cy.contains("button", "Show order summary").click();
           cy.contains(description).should("be.visible");
-          cy.contains(delivery ? "Your laundry has been delivered." : "You've collected your laundry.").should("be.visible");
+          cy.contains(delivery ? "Your laundry has been delivered." : "You've collected your laundry.").should("not.exist");
           if (!delivery) cy.get('[data-cy="tracking-view"]').should("not.contain", "rider");
         });
       });

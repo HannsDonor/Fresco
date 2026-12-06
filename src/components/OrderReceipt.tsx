@@ -77,13 +77,19 @@ function ReceiptRow({ label, value, description }: { label: string; value: strin
   );
 }
 
-export default function OrderReceipt({ order, showReference = true }: { order: CustomerOrder; showReference?: boolean }) {
+export default function OrderReceipt({ order, showReference = true, showTitle = true }: {
+  order: CustomerOrder;
+  showReference?: boolean;
+  showTitle?: boolean;
+}) {
   return (
     <div className="order-receipt">
-      <div className="order-receipt-title">
-        <WashingMachine size={21} strokeWidth={1.7} aria-hidden="true" />
-        <h2>{showReference ? "Booking receipt" : "Order summary"}</h2>
-      </div>
+      {showTitle ? (
+        <div className="order-receipt-title">
+          <WashingMachine size={21} strokeWidth={1.7} aria-hidden="true" />
+          <h2>{showReference ? "Booking receipt" : "Order summary"}</h2>
+        </div>
+      ) : null}
       {showReference ? (
         <div className="order-reference-strip">
           <div><span>Order Reference</span><strong>{order.order_reference}</strong></div>

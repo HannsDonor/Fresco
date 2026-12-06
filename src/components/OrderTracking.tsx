@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   LoaderCircle,
   Radar,
+  X,
 } from "lucide-react";
 import { TRACKING_TOKEN_STORAGE_KEY } from "@/lib/constants";
 import { isDeliveryFulfillment } from "@/lib/fulfillment";
@@ -19,63 +20,22 @@ const REFRESH_INTERVAL_MS = 30_000;
 interface TimelineStep {
   status: string;
   label: string;
-  description: string;
 }
 
 const PICKUP_TIMELINE: TimelineStep[] = [
-  {
-    status: "Pending",
-    label: "Request Received",
-    description: "Your booking was received. FRESCO will review it shortly.",
-  },
-  {
-    status: "Accepted",
-    label: "Order Confirmed",
-    description: "Order confirmed! You'll collect your clean laundry at the shop when it's ready.",
-  },
-  {
-    status: "In Progress",
-    label: "Cleaning in Progress",
-    description: "Your laundry is being washed, dried, and folded.",
-  },
-  {
-    status: "Ready for Pickup",
-    label: "Ready for Pickup",
-    description: "Ready! Collect your laundry at the shop during opening hours.",
-  },
-  {
-    status: "Completed",
-    label: "Completed",
-    description: "You've collected your laundry. Thank you!",
-  },
+  { status: "Pending", label: "Request Received" },
+  { status: "Accepted", label: "Order Confirmed" },
+  { status: "In Progress", label: "Cleaning in Progress" },
+  { status: "Ready for Pickup", label: "Ready for Pickup" },
+  { status: "Completed", label: "Completed" },
 ];
 
 const DELIVERY_TIMELINE: TimelineStep[] = [
-  {
-    status: "Pending",
-    label: "Request Received",
-    description: "Your booking was received. FRESCO will review it shortly.",
-  },
-  {
-    status: "Accepted",
-    label: "Order Confirmed",
-    description: "Order confirmed! Our rider will collect your laundry on your pickup date.",
-  },
-  {
-    status: "In Progress",
-    label: "Cleaning in Progress",
-    description: "Your laundry is being washed, dried, and folded.",
-  },
-  {
-    status: "Ready for Delivery",
-    label: "Ready for Delivery",
-    description: "Your laundry is ready and will be delivered back to you.",
-  },
-  {
-    status: "Delivered",
-    label: "Delivered",
-    description: "Your laundry has been delivered. Thank you!",
-  },
+  { status: "Pending", label: "Request Received" },
+  { status: "Accepted", label: "Order Confirmed" },
+  { status: "In Progress", label: "Cleaning in Progress" },
+  { status: "Ready for Delivery", label: "Ready for Delivery" },
+  { status: "Delivered", label: "Delivered" },
 ];
 
 interface TimelineEntry {
@@ -90,12 +50,10 @@ interface OrderData extends CustomerOrder {
 }
 
 export default function OrderTracking({ token }: { token: string }) {
-  const [ready, setReady] = useState(false);
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-
-  useEffect(() => setReady(true), []);
+  const summaryDialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,7 +115,7 @@ export default function OrderTracking({ token }: { token: string }) {
   const isDeclined = order?.order_status === "Rejected";
 
   return (
-    <div data-cy="tracking-view" data-ready={ready} className="booking-page order-page order-tracking-page">
+    <div data-cy="tracking-view" data-ready={!loading} className="booking-page order-page order-tracking-page">
       <BookingHeader />
       <main className="booking-main">
         <div className="order-tracking-shell">
@@ -182,15 +140,7 @@ export default function OrderTracking({ token }: { token: string }) {
                   <span key={`icon-${order.order_status}`} className="order-current-marker order-status-change">
                     <OrderStatusIcon status={order.order_status} size={28} />
                   </span>
-                  <div>
-                    <span className="booking-eyebrow">Your laundry status</span>
-                    <h1 key={order.order_status} className="order-status-change">{order.order_status}</h1>
-                    <p>{isCancelled
-                      ? "This order has been cancelled. Contact FRESCO if you have questions."
-                      : isDeclined
-                        ? "This order was not accepted. Contact FRESCO if you have questions."
-                        : timelineSteps[currentIndex]?.description ?? "Check the timeline for your latest order details."}</p>
-                  </div>
+                  <h1 key={order.order_status} className="order-status-change">{order.order_status}</h1>
                 </div>
                 <dl className="order-tracking-identifiers">
                   <div><dt>Tracking ID</dt><dd>{order.tracking_token}</dd></div>
@@ -198,49 +148,64 @@ export default function OrderTracking({ token }: { token: string }) {
                 </dl>
               </header>
 
-              <div className="order-tracking-layout">
-                <section className="order-progress-panel order-enter" aria-labelledby="order-timeline-heading">
-                  <div className="order-section-heading">
-                    <h2 id="order-timeline-heading">Order Timeline</h2>
-                    <p>A little care, every step of the way.</p>
+              <section className="order-paper order-progress-panel order-enter" aria-labelledby="order-timeline-heading">
+                <div className="order-section-heading">
+                  <h2 id="order-timeline-heading">Order Timeline</h2>
+                  <button
+                    className="booking-button booking-button-secondary order-summary-toggle"
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-controls="tracking-order-summary"
+                    onClick={() => summaryDialog.current?.showModal()}
+                  >
+                    Show order summary
+                  </button>
+                </div>
+                <ol className="order-timeline">
+                  {timelineSteps.map((stage, index) => {
+                    const entry = order.timeline.find((item) => item.status === stage.status);
+                    const reached = currentIndex >= index || Boolean(entry);
+                    const active = currentIndex === index;
+                    const nextRecorded = order.timeline.some((item) => item.status === timelineSteps[index + 1]?.status);
+                    const connected = currentIndex > index || nextRecorded;
+                    return (
+                      <li key={stage.status} data-state={active ? "current" : reached ? "complete" : "upcoming"} aria-current={active ? "step" : undefined}>
+                        {index < timelineSteps.length - 1 ? (
+                          <span className="order-stage-line" aria-hidden="true"><span data-filled={connected} /></span>
+                        ) : null}
+                        <span className="order-stage-marker">
+                          <OrderStatusIcon status={stage.status} size={18} />
+                        </span>
+                        <div className="order-stage-copy">
+                          <h3>{stage.label}</h3>
+                          {stage.status !== "Pending" && entry?.note ? <p>{entry.note}</p> : null}
+                          {entry?.updated_at ? <time dateTime={entry.updated_at}>{formatDateTime(entry.updated_at)}</time> : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {isCancelled || isDeclined ? order.timeline.filter((entry) => entry.status === order.order_status).map((entry) => (
+                  <div key={entry.status_id} className="order-stopped-note">
+                    {entry.note ? <p>{entry.note}</p> : null}
+                    {entry.updated_at ? <time dateTime={entry.updated_at}>{formatDateTime(entry.updated_at)}</time> : null}
                   </div>
-                  <ol className="order-timeline">
-                    {timelineSteps.map((stage, index) => {
-                      const entry = order.timeline.find((item) => item.status === stage.status);
-                      const reached = currentIndex >= index || Boolean(entry);
-                      const active = currentIndex === index;
-                      const nextRecorded = order.timeline.some((item) => item.status === timelineSteps[index + 1]?.status);
-                      const connected = currentIndex > index || nextRecorded;
-                      return (
-                        <li key={stage.status} data-state={active ? "current" : reached ? "complete" : "upcoming"} aria-current={active ? "step" : undefined}>
-                          {index < timelineSteps.length - 1 ? (
-                            <span className="order-stage-line" aria-hidden="true"><span data-filled={connected} /></span>
-                          ) : null}
-                          <span className="order-stage-marker" data-pulse={active && index < timelineSteps.length - 1}>
-                            <OrderStatusIcon status={stage.status} size={21} />
-                          </span>
-                          <div className="order-stage-copy">
-                            <h3>{stage.label}</h3>
-                            {entry?.note || reached ? <p>{entry?.note || stage.description}</p> : null}
-                            {entry?.updated_at ? <time dateTime={entry.updated_at}>{formatDateTime(entry.updated_at)}</time> : null}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                  {isCancelled || isDeclined ? order.timeline.filter((entry) => entry.status === order.order_status).map((entry) => (
-                    <div key={entry.status_id} className="order-stopped-note">
-                      <strong>{entry.status}</strong>
-                      {entry.note ? <p>{entry.note}</p> : null}
-                      {entry.updated_at ? <time dateTime={entry.updated_at}>{formatDateTime(entry.updated_at)}</time> : null}
-                    </div>
-                  )) : null}
-                </section>
-                <aside className="order-paper order-summary-paper order-enter" aria-label="Order summary">
-                  <OrderReceipt order={order} showReference={false} />
-                </aside>
-              </div>
-              <p className="order-page-note">Keep this link to check your laundry anytime. No account required.</p>
+                )) : null}
+              </section>
+              <dialog ref={summaryDialog} id="tracking-order-summary" className="order-summary-dialog" aria-labelledby="order-summary-heading">
+                <div className="order-summary-heading">
+                  <h2 id="order-summary-heading">Order summary</h2>
+                  <button
+                    className="order-summary-close"
+                    type="button"
+                    aria-label="Close order summary"
+                    onClick={() => summaryDialog.current?.close()}
+                  >
+                    <X size={20} aria-hidden="true" />
+                  </button>
+                </div>
+                <OrderReceipt order={order} showReference={false} showTitle={false} />
+              </dialog>
             </>
           )}
         </div>

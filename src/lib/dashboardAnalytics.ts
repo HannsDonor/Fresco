@@ -14,8 +14,20 @@ export async function getDashboardAnalytics(pool: Pool, period: DashboardPeriod,
   else { start.setDate(1); start.setMonth(start.getMonth() - count + 1); }
 
   const [[orderDays], [paymentDays], [serviceRows], [methodRows], [totals]] = await Promise.all([
-    pool.query<RowDataPacket[]>("SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date, COUNT(*) AS count FROM laundry_orders WHERE created_at >= ? AND created_at < ? GROUP BY DATE(created_at)", [dateKey(start), dateKey(end)]),
-    pool.query<RowDataPacket[]>("SELECT DATE_FORMAT(payment_date, '%Y-%m-%d') AS date, SUM(amount) AS collected FROM payments WHERE payment_status = 'Paid' AND payment_date >= ? AND payment_date < ? GROUP BY DATE(payment_date)", [dateKey(start), dateKey(end)]),
+    pool.query<RowDataPacket[]>(
+      `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date, COUNT(*) AS count
+       FROM laundry_orders
+       WHERE created_at >= ? AND created_at < ?
+       GROUP BY date`,
+      [dateKey(start), dateKey(end)],
+    ),
+    pool.query<RowDataPacket[]>(
+      `SELECT DATE_FORMAT(payment_date, '%Y-%m-%d') AS date, SUM(amount) AS collected
+       FROM payments
+       WHERE payment_status = 'Paid' AND payment_date >= ? AND payment_date < ?
+       GROUP BY date`,
+      [dateKey(start), dateKey(end)],
+    ),
     pool.query<RowDataPacket[]>("SELECT s.name, COUNT(*) AS count FROM laundry_orders o JOIN services_offered s ON s.service_id = o.service_id GROUP BY s.service_id, s.name ORDER BY count DESC, s.name ASC"),
     pool.query<RowDataPacket[]>("SELECT payment_method AS method, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS collected FROM payments WHERE payment_status = 'Paid' GROUP BY payment_method ORDER BY count DESC, payment_method ASC"),
     pool.query<RowDataPacket[]>("SELECT COALESCE(SUM(CASE WHEN payment_status = 'Paid' THEN amount ELSE 0 END), 0) AS collected, COALESCE(SUM(CASE WHEN payment_status = 'Pending' THEN amount ELSE 0 END), 0) AS pending, COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND payment_date IS NULL THEN amount ELSE 0 END), 0) AS undated FROM payments"),

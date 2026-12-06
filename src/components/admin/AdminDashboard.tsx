@@ -2,12 +2,14 @@
 
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList, Clock, Eye, Info, RefreshCw, ShoppingBasket, WashingMachine, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList, Clock, Eye, Info, ShoppingBasket, WashingMachine, type LucideIcon } from "lucide-react";
 import type { AdminOrderRow, DashboardData, DashboardPeriod, DashboardStatusCount } from "@/lib/types";
 import { formatDate, formatDateShort, formatPrice, formatTime } from "@/lib/format";
 import { isDeliveryFulfillment } from "@/lib/fulfillment";
 import StatusBadge from "./StatusBadge";
 import { AdminNotice } from "./AdminUI";
+
+const DASHBOARD_POLL_INTERVAL_MS = 5 * 60_000;
 
 const KPI_CARDS: { key: keyof DashboardData["summary"]; label: string; icon: LucideIcon; help: string }[] = [
   { key: "total", label: "Total Orders", icon: ClipboardList, help: "All recorded orders, including cancelled and rejected requests." },
@@ -41,33 +43,51 @@ export default function AdminDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [changingPeriod, setChangingPeriod] = useState(false);
   const [period, setPeriod] = useState<DashboardPeriod>("daily");
   useEffect(() => {
-    let cancelled = false;
+    let activeRequest: AbortController | undefined;
+
     async function fetchDashboard() {
+      activeRequest?.abort();
+      const controller = new AbortController();
+      activeRequest = controller;
+
       try {
-        const response = await fetch(`/api/admin/dashboard${period === "daily" ? "" : `?period=${period}`}`);
-        const json = await response.json().catch(() => null);
-        if (cancelled) return;
-        if (!response.ok || !json?.success) setError(true);
-        else { setData(json); setError(false); }
-      } catch { if (!cancelled) setError(true); }
-      finally { if (!cancelled) { setLoading(false); setRefreshing(false); } }
+        const response = await fetch(`/api/admin/dashboard${period === "daily" ? "" : `?period=${period}`}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const json = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok || !json?.success) {
+          setError(true);
+          return;
+        }
+        setData(json);
+        setError(false);
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setChangingPeriod(false);
+        }
+      }
     }
     fetchDashboard();
-    const interval = window.setInterval(fetchDashboard, 60_000);
-    return () => { cancelled = true; window.clearInterval(interval); };
-  }, [period, reloadKey]);
+    const interval = window.setInterval(fetchDashboard, DASHBOARD_POLL_INTERVAL_MS);
+    return () => {
+      window.clearInterval(interval);
+      activeRequest?.abort();
+    };
+  }, [period]);
   const analytics = data?.analytics;
   const utilization = data ? (data.capacity.usedKg / Math.max(data.capacity.dailyCapacityKg, 1)) * 100 : 0;
 
   return <div className="admin-dashboard space-y-6" data-cy="admin-dashboard">
-    <div className="admin-page-heading"><div><h1>Dashboard</h1><p className="admin-page-description">A clear view of your laundry shop, from requests to collections.</p></div>
-      <button type="button" className="admin-button admin-button-secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => { setRefreshing(true); setReloadKey((key) => key + 1); }}><RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />Refresh</button>
-    </div>
-    {error ? <AdminNotice type="error">Unable to load dashboard data. Please try again using Refresh.</AdminNotice> : null}
+    <div className="admin-page-heading"><div><h1>Dashboard</h1><p className="admin-page-description">A clear view of your laundry shop, from requests to collections.</p></div></div>
+    {error ? <AdminNotice type="error">Unable to load dashboard data. The dashboard will retry automatically.</AdminNotice> : null}
     {loading ? <div className="admin-kpi-grid" aria-label="Loading dashboard" role="status">{KPI_CARDS.map((card) => <div key={card.key} className="admin-card admin-kpi"><span className="admin-skeleton" /><span className="admin-skeleton" /></div>)}</div> : data ? <>
       <div className="admin-kpi-grid">{KPI_CARDS.map(card => <KpiCard key={card.key} card={card} data={data} />)}</div>
       <section className="admin-card admin-capacity" data-tone={utilization >= 100 ? "full" : utilization >= 85 ? "near" : "normal"} aria-labelledby="capacity-title">
@@ -90,8 +110,8 @@ export default function AdminDashboard() {
         </section>
       </div>
       <section className="admin-trends-section" aria-labelledby="trends-heading"><div className="admin-trends-heading"><div><h2 id="trends-heading">Activity over time</h2><p className="admin-page-description">Orders by booking date. Collected revenue by payment date.</p></div>
-        <select aria-label="Chart time range" value={period} disabled={refreshing} onChange={(event) => { setPeriod(event.target.value as DashboardPeriod); setRefreshing(true); }}><option value="daily">Daily · last 14 days</option><option value="weekly">Weekly · last 12 weeks</option><option value="monthly">Monthly · last 12 months</option></select>
-      </div><div className="admin-dashboard-charts" aria-busy={refreshing}>
+        <select aria-label="Chart time range" value={period} disabled={changingPeriod} onChange={(event) => { setPeriod(event.target.value as DashboardPeriod); setChangingPeriod(true); }}><option value="daily">Daily · last 14 days</option><option value="weekly">Weekly · last 12 weeks</option><option value="monthly">Monthly · last 12 months</option></select>
+      </div><div className="admin-dashboard-charts" aria-busy={changingPeriod}>
         <TrendChart title="Order Trends" metric="orders" series={analytics?.series ?? []} />
         <TrendChart title="Revenue Overview" metric="collected" series={analytics?.series ?? []} />
       </div>{analytics && analytics.undatedCollected > 0 ? <p className="admin-chart-footnote">{formatPrice(analytics.undatedCollected)} in confirmed payments has no payment date and is included in all-time collected revenue only.</p> : null}</section>

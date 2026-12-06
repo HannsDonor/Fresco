@@ -46,6 +46,33 @@ function hoverKpi(id: string, active: boolean) {
 }
 
 describe("Dashboard status distribution", () => {
+  it("fetches dashboard data every five minutes and keeps the selected chart range", () => {
+    let total = 8;
+    cy.clock(0, ["setInterval", "clearInterval"]);
+    cy.window().then(win => {
+      cy.spy(win, "fetch").as("dashboardFetch");
+    });
+    cy.intercept({ method: "GET", pathname: "/api/admin/dashboard" }, request => {
+      request.reply({ success: true, ...dashboard, summary: { ...dashboard.summary, total: total++ } });
+    }).as("dashboard");
+    cy.mount(<div className="admin-portal"><AdminDashboard /></div>);
+
+    cy.wait("@dashboard");
+    cy.contains("button", /^Refresh$/).should("not.exist");
+    cy.get('[data-cy="kpi-total"] > strong').should("have.text", "8");
+    cy.tick(299_999);
+    cy.get("@dashboardFetch").should("have.been.calledOnce");
+    cy.tick(1);
+    cy.wait("@dashboard");
+    cy.get('[data-cy="kpi-total"] > strong').should("have.text", "9");
+
+    cy.get('select[aria-label="Chart time range"]').select("weekly");
+    cy.wait("@dashboard").its("request.query.period").should("eq", "weekly");
+    cy.tick(300_000);
+    cy.wait("@dashboard").its("request.query.period").should("eq", "weekly");
+    cy.get('[data-cy="kpi-total"] > strong').should("have.text", "11");
+  });
+
   it("omits blank statuses and calculates the chart from named statuses while retaining the all-order KPI", () => {
     cy.intercept("GET", "/api/admin/dashboard", { body: { success: true, ...dashboard } }).as("dashboard");
     cy.mount(<div className="admin-portal"><AdminDashboard /></div>);

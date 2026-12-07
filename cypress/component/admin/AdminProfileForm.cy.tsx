@@ -32,6 +32,25 @@ describe("ProfileManager", () => {
     cy.get('[role="alert"]').should("contain.text", "New password and confirmation do not match.");
   });
 
+  it("requires at least 8 characters for a new password", () => {
+    cy.intercept("PATCH", "/api/auth/profile", {
+      body: { success: true },
+    }).as("saveProfile");
+    cy.mount(<ProfileManager />);
+    cy.wait(["@profile", "@auditLogs"]);
+
+    cy.get("#profile-current-password").type("current-password");
+    cy.get("#profile-new-password").type("1234567");
+    cy.get("#profile-confirm-password").type("1234567");
+    cy.contains("button", "Save Changes").click();
+    cy.get('[role="alert"]').should("contain.text", "New password must be at least 8 characters.");
+
+    cy.get("#profile-new-password").type("8");
+    cy.get("#profile-confirm-password").type("8");
+    cy.contains("button", "Save Changes").click();
+    cy.wait("@saveProfile").its("request.body.newPassword").should("eq", "12345678");
+  });
+
   it("limits both new password fields to 16 characters", () => {
     cy.mount(<ProfileManager />);
     cy.wait(["@profile", "@auditLogs"]);

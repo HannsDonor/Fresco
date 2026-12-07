@@ -10,7 +10,10 @@ import {
   SESSION_MAX_AGE,
 } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
-import { ADMIN_PROFILE_PASSWORD_MAX_LENGTH } from "@/lib/constants";
+import {
+  ADMIN_PROFILE_PASSWORD_MAX_LENGTH,
+  ADMIN_PROFILE_PASSWORD_MIN_LENGTH,
+} from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -76,8 +79,11 @@ export async function PATCH(request: Request) {
   if (!currentPassword) {
     return NextResponse.json({ error: "Enter your current password to save changes." }, { status: 400 });
   }
-  if (newPassword && newPassword.length < 6) {
-    return NextResponse.json({ error: "New password must be at least 6 characters." }, { status: 400 });
+  if (newPassword && newPassword.length < ADMIN_PROFILE_PASSWORD_MIN_LENGTH) {
+    return NextResponse.json(
+      { error: `New password must be at least ${ADMIN_PROFILE_PASSWORD_MIN_LENGTH} characters.` },
+      { status: 400 }
+    );
   }
   if (newPassword.length > ADMIN_PROFILE_PASSWORD_MAX_LENGTH) {
     return NextResponse.json(

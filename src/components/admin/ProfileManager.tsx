@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { AdminNotice, Pagination, PasswordInput } from "@/components/admin/AdminUI";
-import { ADMIN_PROFILE_PASSWORD_MAX_LENGTH } from "@/lib/constants";
+import {
+  ADMIN_PROFILE_PASSWORD_MAX_LENGTH,
+  ADMIN_PROFILE_PASSWORD_MIN_LENGTH,
+} from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import {
@@ -128,6 +131,13 @@ export default function ProfileManager() {
     }
     if (newPassword !== confirmPassword) {
       setBanner({ type: "error", text: "New password and confirmation do not match." });
+      return;
+    }
+    if (newPassword && newPassword.length < ADMIN_PROFILE_PASSWORD_MIN_LENGTH) {
+      setBanner({
+        type: "error",
+        text: `New password must be at least ${ADMIN_PROFILE_PASSWORD_MIN_LENGTH} characters.`,
+      });
       return;
     }
 
@@ -256,7 +266,7 @@ export default function ProfileManager() {
               Change Password
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Use up to {ADMIN_PROFILE_PASSWORD_MAX_LENGTH} characters for your new password.
+              Use {ADMIN_PROFILE_PASSWORD_MIN_LENGTH} to {ADMIN_PROFILE_PASSWORD_MAX_LENGTH} characters for your new password.
               Leave the new password fields blank to keep your current password.
             </p>
             <div className="mt-4 space-y-4">

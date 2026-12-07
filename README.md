@@ -45,7 +45,7 @@ Cypress E2E tests run against a separate MySQL database named `fresco_laundry_te
 
 Ensure the MySQL server configured in `.env.local` is reachable. The E2E scripts use the configured host, port, credentials, and TLS settings. Both database name variables are overridden to `fresco_laundry_test`. The database user needs permission to create `fresco_laundry_test` and its tables.
 
-The seeded login is test-only (`cypress_admin` / `Cypress_Test_Only_2026!`) and exists only in `fresco_laundry_test`. Do not reuse it outside local tests.
+The seeded login is test-only (`cypress_admin` / `Cypress_Test_26!`) and exists only in `fresco_laundry_test`. Do not reuse it outside local tests.
 
 ```powershell
 # Run the booking, fulfillment, and pickup lead-time checks

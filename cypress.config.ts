@@ -93,7 +93,7 @@ export default defineConfig({
 
   env: {
     adminUsername: "cypress_admin",
-    adminPassword: "Cypress_Test_Only_2026!",
+    adminPassword: "Cypress_Test_26!",
   },
 
   e2e: {

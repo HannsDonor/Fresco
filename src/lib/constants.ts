@@ -73,3 +73,5 @@ export type ShopDay = (typeof SHOP_DAYS)[number];
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 export const TRACKING_TOKEN_STORAGE_KEY = "frescoTrackingToken";
+
+export const ADMIN_PROFILE_PASSWORD_MAX_LENGTH = 16;

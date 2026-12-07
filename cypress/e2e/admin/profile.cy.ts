@@ -11,9 +11,25 @@ describe("Admin profile", () => {
 
   it("updates the fixture name, username, and password, then restores them", () => {
     const updatedUsername = `cypress_admin_${Date.now()}`;
-    const updatedPassword = "Cypress_New_Only_2026!";
+    const updatedPassword = "Cypress_New_2026";
     cy.visitAdminPage("/admin/profile");
     cy.env(["adminPassword"]).then(({ adminPassword }) => {
+      cy.request({
+        method: "PATCH",
+        url: "/api/auth/profile",
+        body: {
+          name: "Cypress Updated Admin",
+          username: updatedUsername,
+          currentPassword: adminPassword,
+          newPassword: `${updatedPassword}!`,
+        },
+        failOnStatusCode: false,
+        log: false,
+      }).then(({ status, body }) => {
+        expect(status).to.eq(400);
+        expect(body.error).to.eq("New password must be 16 characters or fewer.");
+      });
+
       cy.get("#profile-name").clear().type("Cypress Updated Admin");
       cy.get("#profile-username").clear().type(updatedUsername);
       cy.get("#profile-current-password").type(adminPassword, { log: false });

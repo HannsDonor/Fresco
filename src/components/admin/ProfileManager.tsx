@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AdminNotice, Pagination, PasswordInput } from "@/components/admin/AdminUI";
+import { ADMIN_PROFILE_PASSWORD_MAX_LENGTH } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import {
@@ -255,6 +256,7 @@ export default function ProfileManager() {
               Change Password
             </h2>
             <p className="mt-1 text-sm text-slate-500">
+              Use up to {ADMIN_PROFILE_PASSWORD_MAX_LENGTH} characters for your new password.
               Leave the new password fields blank to keep your current password.
             </p>
             <div className="mt-4 space-y-4">
@@ -284,6 +286,7 @@ export default function ProfileManager() {
                 <PasswordInput
                   id="profile-new-password"
                   autoComplete="new-password"
+                  maxLength={ADMIN_PROFILE_PASSWORD_MAX_LENGTH}
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
                   className={inputClasses}
@@ -300,6 +303,7 @@ export default function ProfileManager() {
                 <PasswordInput
                   id="profile-confirm-password"
                   autoComplete="new-password"
+                  maxLength={ADMIN_PROFILE_PASSWORD_MAX_LENGTH}
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   className={inputClasses}

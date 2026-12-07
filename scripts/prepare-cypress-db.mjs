@@ -90,7 +90,7 @@ try {
   );
 
   const testUsername = "cypress_admin";
-  const testPassword = "Cypress_Test_Only_2026!";
+  const testPassword = "Cypress_Test_26!";
   const passwordHash = await bcrypt.hash(testPassword, 10);
   const [testAdmins] = await connection.execute(
     `SELECT admin_id FROM admins

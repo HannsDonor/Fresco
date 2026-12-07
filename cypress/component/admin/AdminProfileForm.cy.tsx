@@ -32,6 +32,16 @@ describe("ProfileManager", () => {
     cy.get('[role="alert"]').should("contain.text", "New password and confirmation do not match.");
   });
 
+  it("limits both new password fields to 16 characters", () => {
+    cy.mount(<ProfileManager />);
+    cy.wait(["@profile", "@auditLogs"]);
+
+    const password = "1234567890123456";
+    cy.get("#profile-new-password").type(`${password}7`).should("have.value", password);
+    cy.get("#profile-confirm-password").type(`${password}7`).should("have.value", password);
+    cy.get("#profile-current-password").type(`${password}7`).should("have.value", `${password}7`);
+  });
+
   it("saves profile changes and refreshes the router", () => {
     const refresh = cy.stub().as("routerRefresh");
     cy.intercept("PATCH", "/api/auth/profile", {

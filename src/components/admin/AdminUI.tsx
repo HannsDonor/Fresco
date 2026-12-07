@@ -91,10 +91,16 @@ export function Pagination({ page, pages, total, size, onPage, label = "records"
   </nav>;
 }
 
-export function PasswordInput({ id, value, onChange, autoComplete, placeholder, className = "" }: {
-  id: string; value: string; onChange: (event: React.ChangeEvent<HTMLInputElement>) => void; autoComplete?: string; placeholder?: string; className?: string;
+export function PasswordInput({ id, value, onChange, autoComplete, placeholder, maxLength, className = "" }: {
+  id: string;
+  value: string;
+  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  autoComplete?: string;
+  placeholder?: string;
+  maxLength?: number;
+  className?: string;
 }) {
   const [visible, setVisible] = useState(false);
-  return <div className="admin-password-wrap"><input id={id} type={visible ? "text" : "password"} value={value} onChange={onChange} autoComplete={autoComplete} placeholder={placeholder} className={className} />
+  return <div className="admin-password-wrap"><input id={id} type={visible ? "text" : "password"} value={value} onChange={onChange} autoComplete={autoComplete} placeholder={placeholder} maxLength={maxLength} className={className} />
     <button type="button" className="admin-password-toggle" aria-label={`${visible ? "Hide" : "Show"} ${id.replace("profile-", "").replaceAll("-", " ")}`} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>;
 }

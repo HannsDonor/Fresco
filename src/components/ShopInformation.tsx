@@ -36,8 +36,8 @@ function operatingHours(info: ShopInfo): [string, string][] {
   if (allSame) {
     return [
       ["Monday – Friday", first],
-      ["Saturday", info.saturday_hours ?? "Please call for hours"],
-      ["Sunday", info.sunday_hours ?? "Please call for hours"],
+      ["Saturday", info.saturday_hours ?? "Closed"],
+      ["Sunday", info.sunday_hours ?? "Closed"],
     ];
   }
 
@@ -47,8 +47,8 @@ function operatingHours(info: ShopInfo): [string, string][] {
     ["Wednesday", info.wednesday_hours ?? "Closed"],
     ["Thursday", info.thursday_hours ?? "Closed"],
     ["Friday", info.friday_hours ?? "Closed"],
-    ["Saturday", info.saturday_hours ?? "Please call for hours"],
-    ["Sunday", info.sunday_hours ?? "Please call for hours"],
+    ["Saturday", info.saturday_hours ?? "Closed"],
+    ["Sunday", info.sunday_hours ?? "Closed"],
   ];
 }
 

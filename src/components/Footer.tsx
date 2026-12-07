@@ -152,8 +152,8 @@ export default function Footer() {
               <h4><Clock size={16} strokeWidth={1.7} aria-hidden="true" />Weekend hours</h4>
               {info === null ? <SkeletonLine className="mt-3 h-8 w-40" /> : (
                 <dl>
-                  <div><dt>Saturday</dt><dd>{info.saturday_hours ?? "Please call for hours"}</dd></div>
-                  <div><dt>Sunday</dt><dd>{info.sunday_hours ?? "Please call for hours"}</dd></div>
+                  <div><dt>Saturday</dt><dd>{info.saturday_hours ?? "Closed"}</dd></div>
+                  <div><dt>Sunday</dt><dd>{info.sunday_hours ?? "Closed"}</dd></div>
                 </dl>
               )}
             </div>

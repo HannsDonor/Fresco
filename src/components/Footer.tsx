@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { WashingMachine, Radar, Phone, Mail, MapPin, Clock, Shirt } from "lucide-react";
+import { WashingMachine, Radar, Phone, Mail, MapPin, Shirt } from "lucide-react";
 import { subscribeLandingRetry } from "@/lib/landingData";
 
 interface Service {
@@ -15,8 +15,6 @@ interface ShopInfo {
   phone: string | null;
   email: string | null;
   address: string | null;
-  saturday_hours: string | null;
-  sunday_hours: string | null;
 }
 
 const navigateLinks = [
@@ -148,15 +146,6 @@ export default function Footer() {
                 )}
               </li>
             </ul>
-            <div className="landing-footer-hours">
-              <h4><Clock size={16} strokeWidth={1.7} aria-hidden="true" />Weekend hours</h4>
-              {info === null ? <SkeletonLine className="mt-3 h-8 w-40" /> : (
-                <dl>
-                  <div><dt>Saturday</dt><dd>{info.saturday_hours ?? "Closed"}</dd></div>
-                  <div><dt>Sunday</dt><dd>{info.sunday_hours ?? "Closed"}</dd></div>
-                </dl>
-              )}
-            </div>
           </div>
         </div>
 

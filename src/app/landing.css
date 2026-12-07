@@ -164,11 +164,6 @@ html:has(.landing-page) { scroll-behavior: smooth; scroll-padding-top: 80px; }
 .landing-page .landing-footer li a:hover, .landing-page .landing-footer-bottom a:hover { color: #fff; text-decoration: underline; }
 .landing-page .landing-footer-contact li { display: flex; align-items: start; gap: 11px; overflow-wrap: anywhere; }
 .landing-page .landing-footer-contact svg { flex-shrink: 0; margin-top: 3px; color: #75c4f2; }
-.landing-page .landing-footer-hours { margin-top: 21px; padding-top: 17px; border-top: 1px solid #ffffff1c; }
-.landing-page .landing-footer-hours h4 { display: flex; align-items: center; gap: 9px; font-size: .875rem; font-weight: 500; color: #d9effb; }
-.landing-page .landing-footer-hours dl { display: grid; gap: 6px; margin-top: 11px; font-size: .875rem; }
-.landing-page .landing-footer-hours dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.landing-page .landing-footer-hours dd { text-align: right; color: #d2e7f2; }
 .landing-page .landing-footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 34px; padding-block: 22px; border-top: 1px solid #ffffff1c; font-size: .75rem; }
 .landing-page .landing-footer-bottom a { display: inline-flex; align-items: center; gap: 8px; }
 

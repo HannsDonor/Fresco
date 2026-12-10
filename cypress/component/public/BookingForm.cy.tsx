@@ -25,13 +25,10 @@ function futureDate(daysAhead: number): string {
 }
 
 describe("BookingWizard customer form", () => {
-  it("shows required field errors when customer information is missing", () => {
+  it("keeps Continue disabled when customer information is missing", () => {
     mountBookingForm();
 
-    cy.get('[data-cy="booking-continue"]').click();
-    cy.contains("Please enter your full name.").should("be.visible");
-    cy.contains("Please enter your contact number.").should("be.visible");
-    cy.contains("Please enter your address.").should("be.visible");
+    cy.get('[data-cy="booking-continue"]').should("be.disabled");
   });
 
   it("rejects an invalid Philippine mobile number", () => {
@@ -40,9 +37,9 @@ describe("BookingWizard customer form", () => {
     cy.get('[data-cy="booking-name"]').type("Maria Santos");
     cy.get('[data-cy="booking-phone"]').type("123");
     cy.get('[data-cy="booking-address"]').type("12 Test Street");
-    cy.get('[data-cy="booking-continue"]').click();
-
-    cy.contains("Enter a valid Philippine mobile number").should("be.visible");
+    cy.get('[data-cy="booking-continue"]').should("be.disabled");
+    cy.get('[data-cy="booking-phone"]').clear().type("9171234567");
+    cy.get('[data-cy="booking-continue"]').should("be.enabled");
     cy.contains("h1", "Customer Information").should("be.visible");
   });
 

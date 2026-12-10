@@ -17,16 +17,14 @@ describe("Laundry booking", () => {
   });
 
   it("validates required customer fields and rejects an invalid phone number", () => {
-    cy.get('[data-cy="booking-continue"]').click();
-    cy.contains("Please enter your full name.").should("be.visible");
-    cy.contains("Please enter your contact number.").should("be.visible");
-    cy.contains("Please enter your address.").should("be.visible");
+    cy.get('[data-cy="booking-continue"]').should("be.disabled");
 
     cy.get('[data-cy="booking-name"]').type("Cypress Invalid Phone");
     cy.get('[data-cy="booking-phone"]').type("123");
     cy.get('[data-cy="booking-address"]').type("1 Cypress Test Street");
-    cy.get('[data-cy="booking-continue"]').click();
-    cy.contains("Enter a valid Philippine mobile number").should("be.visible");
+    cy.get('[data-cy="booking-continue"]').should("be.disabled");
+    cy.get('[data-cy="booking-phone"]').clear().type("9171234567");
+    cy.get('[data-cy="booking-continue"]').should("be.enabled");
     cy.location("pathname").should("eq", "/book");
   });
 

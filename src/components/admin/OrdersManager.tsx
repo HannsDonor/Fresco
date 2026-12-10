@@ -10,12 +10,12 @@ import {
 } from "lucide-react";
 import type { AdminOrderRow } from "@/lib/types";
 import { formatDateShort, formatPrice, formatTime } from "@/lib/format";
-import { LAUNDRY_STATUSES } from "@/lib/constants";
+import { LAUNDRY_STATUSES, ORDER_STATUS_GROUPS } from "@/lib/constants";
 import StatusBadge, { PaymentBadge } from "@/components/admin/StatusBadge";
 import { Pagination, usePagination } from "@/components/admin/AdminUI";
 import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
 
-type StatusFilter = "all" | (typeof LAUNDRY_STATUSES)[number];
+type StatusFilter = "all" | (typeof ORDER_STATUS_GROUPS)[number]["label"] | (typeof LAUNDRY_STATUSES)[number];
 type DateFilter = "all" | "today" | "upcoming";
 type PaymentFilter = "all" | "Paid" | "Unpaid";
 
@@ -176,6 +176,7 @@ export default function OrdersManager({
               aria-label="Filter by status"
             >
               <option value="all">All Statuses</option>
+              {ORDER_STATUS_GROUPS.map(({ label }) => <option key={label} value={label}>{label}</option>)}
               {LAUNDRY_STATUSES.map((value) => (
                 <option key={value} value={value}>
                   {value}

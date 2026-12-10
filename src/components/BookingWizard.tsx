@@ -527,13 +527,13 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
     }
   }
 
-  function validateStep(current: number, pickupTime = form.pickupTime): boolean {
+  function getStepErrors(current: number, pickupTime = form.pickupTime) {
     const next: Record<string, string> = {};
 
     if (current === 1) {
-      if (!form.name.trim()) next.name = "Please enter your full name.";
+      if (!form.name.trim()) next.name = "Please enter your name.";
       else if (form.name.trim().length > 50)
-        next.name = "Full name must be 50 characters or fewer.";
+        next.name = "Name must be 50 characters or fewer.";
       if (!form.phone.trim()) next.phone = "Please enter your contact number.";
       else if (!/^9[0-9]{9}$/.test(form.phone.trim()))
         next.phone = "Enter a valid Philippine mobile number (+63 9XX XXX XXXX).";
@@ -560,6 +560,11 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
         next.pickupTime = "Please choose an available pickup time.";
     }
 
+    return next;
+  }
+
+  function validateStep(current: number, pickupTime = form.pickupTime): boolean {
+    const next = getStepErrors(current, pickupTime);
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -679,7 +684,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
               <div className="booking-customer-grid">
                 <div className="booking-field">
                   <label htmlFor="name" className={labelClasses}>
-                    Full Name <span className="text-red-500">*</span>
+                    Name <span className="text-red-500">*</span>
                   </label>
                   <div className="relative booking-input-wrap">
                     <User className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -1165,6 +1170,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
                   data-cy="booking-continue"
                   type="button"
                   onPointerDown={blurActiveElement}
+                  disabled={step === 1 && Object.keys(getStepErrors(1)).length > 0}
                   onClick={continueStep}
                   className="booking-button booking-button-primary"
                 >

@@ -12,13 +12,13 @@ import { DashboardPeriodSelect, DashboardTrend } from "./DashboardTrend";
 
 const DASHBOARD_POLL_INTERVAL_MS = 5 * 60_000;
 
-const KPI_CARDS: { key: keyof OperationsDashboardData["summary"]; label: string; icon: LucideIcon; help: string }[] = [
-  { key: "total", label: "Total Orders", icon: ClipboardList, help: "All recorded orders, including cancelled and rejected requests." },
-  { key: "pending", label: "Pending Orders", icon: Clock, help: "Requests with Pending status, awaiting the shop's decision." },
-  { key: "active", label: "Active Orders", icon: WashingMachine, help: "Orders with Accepted or In Progress status." },
-  { key: "readyForPickup", label: "Ready Orders", icon: ShoppingBasket, help: "Orders marked Ready for Pickup or Ready for Delivery." },
-  { key: "completed", label: "Completed Orders", icon: CheckCircle2, help: "Orders marked Completed or Delivered." },
-  { key: "todayOrders", label: "Today's Orders", icon: CalendarDays, help: "Orders created today, based on the shop server's calendar date." },
+const KPI_CARDS: { key: keyof OperationsDashboardData["summary"]; label: string; icon: LucideIcon; href: string; help: string }[] = [
+  { key: "total", href: "/admin/orders", label: "Total Orders", icon: ClipboardList, help: "All recorded orders, including cancelled and rejected requests." },
+  { key: "pending", href: "/admin/orders?status=Pending", label: "Pending Orders", icon: Clock, help: "Requests with Pending status, awaiting the shop's decision." },
+  { key: "active", href: "/admin/orders?status=Active+Orders", label: "Active Orders", icon: WashingMachine, help: "Orders with Accepted or In Progress status." },
+  { key: "readyForPickup", href: "/admin/orders?status=Ready+Orders", label: "Ready Orders", icon: ShoppingBasket, help: "Orders marked Ready for Pickup or Ready for Delivery." },
+  { key: "completed", href: "/admin/orders?status=Completed+Orders", label: "Completed Orders", icon: CheckCircle2, help: "Orders marked Completed or Delivered." },
+  { key: "todayOrders", href: "/admin/orders?date=today", label: "Today's Orders", icon: CalendarDays, help: "Orders created today, based on the shop server's calendar date." },
 ];
 const STATUS_HEX: Record<string, string> = { Pending: "#b17b23", Accepted: "#087eae", "In Progress": "#0ba1d9", "Ready for Pickup": "#0784bb", "Ready for Delivery": "#556b7a", Completed: "#23776b", Delivered: "#638f83", Cancelled: "#ad4a52", Rejected: "#9b5168" };
 const color = (status: string) => STATUS_HEX[status] ?? "#7a8c98";
@@ -29,14 +29,14 @@ function KpiCard({ card, data }: { card: (typeof KPI_CARDS)[number]; data: Opera
   const detailStatuses = card.key === "active" ? ["Accepted", "In Progress"]
     : card.key === "readyForPickup" ? ["Ready for Pickup", "Ready for Delivery"]
       : card.key === "completed" ? ["Completed", "Delivered"] : [];
-  return <div className="admin-card admin-kpi" data-cy={`kpi-${card.key}`} tabIndex={0}
+  return <Link href={card.href} className="admin-card admin-kpi" data-cy={`kpi-${card.key}`}
     aria-label={`${card.label}: ${data.summary[card.key]}`} aria-describedby={id} data-tip-dismissed={dismissed}
     onMouseEnter={() => setDismissed(false)} onFocus={() => setDismissed(false)}
     onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setDismissed(true); } }}>
     <div className="admin-kpi-top"><span className="admin-kpi-icon"><card.icon size={19} aria-hidden="true" /></span><Info size={15} className="admin-kpi-info" aria-hidden="true" /></div>
     <strong>{data.summary[card.key].toLocaleString()}</strong><span className="admin-kpi-label">{card.label}</span>
     <div id={id} role="tooltip" className="admin-kpi-tooltip"><p>{card.help}</p>{detailStatuses.length > 0 && <dl>{detailStatuses.map(status => <div key={status}><dt>{status}</dt><dd>{data.statusCounts.find(item => item.status === status)?.count ?? 0}</dd></div>)}</dl>}</div>
-  </div>;
+  </Link>;
 }
 function Empty({ children }: { children: React.ReactNode }) { return <p className="admin-chart-empty">{children}</p>; }
 

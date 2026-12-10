@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       {
         success: false,
         error:
-          "Please provide your full name, a valid Philippine mobile number (+63 9XX XXX XXXX), and your pickup address.",
+          "Please provide your name, a valid Philippine mobile number (+63 9XX XXX XXXX), and your pickup address.",
       },
       { status: 400 }
     );
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
 
   if (name.length > 50) {
     return NextResponse.json(
-      { success: false, error: "Full name must be 50 characters or fewer." },
+      { success: false, error: "Name must be 50 characters or fewer." },
       { status: 400 }
     );
   }

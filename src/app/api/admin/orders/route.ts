@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { RowDataPacket } from "mysql2";
 import pool from "@/lib/db";
-import { LAUNDRY_STATUSES } from "@/lib/constants";
+import { LAUNDRY_STATUSES, ORDER_STATUS_GROUPS } from "@/lib/constants";
 import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +64,11 @@ export async function GET(request: Request) {
       params.push(like, like, like, like);
     }
 
-    if (status && LAUNDRY_STATUSES.includes(status as never)) {
+    const group = ORDER_STATUS_GROUPS.find(({ label }) => label === status);
+    if (group) {
+      conditions.push(`o.order_status IN (${group.statuses.map(() => "?").join(", ")})`);
+      params.push(...group.statuses);
+    } else if (status && LAUNDRY_STATUSES.includes(status as never)) {
       conditions.push("o.order_status = ?");
       params.push(status);
     }

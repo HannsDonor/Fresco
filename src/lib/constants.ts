@@ -10,6 +10,12 @@ export const LAUNDRY_STATUSES = [
   "Rejected",
 ] as const;
 
+export const ORDER_STATUS_GROUPS = [
+  { label: "Active Orders", statuses: ["Accepted", "In Progress"] },
+  { label: "Ready Orders", statuses: ["Ready for Pickup", "Ready for Delivery"] },
+  { label: "Completed Orders", statuses: ["Completed", "Delivered"] },
+] as const;
+
 export type LaundryStatus = (typeof LAUNDRY_STATUSES)[number];
 
 export const LOAD_TYPES = ["Small", "Medium", "Large"] as const;
